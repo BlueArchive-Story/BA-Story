@@ -552,14 +552,6 @@ function handleShowTextEvent(e: ShowText) {
 function handleHideDialog() {
   showDialog.value = false;
 }
-function handleReplayStory() {
-  typingComplete.value = false;
-  showDialog.value = false;
-  dialogText.value = [];
-  name.value = "";
-  nickName.value = "";
-}
-
 /**
  * 处理 to be continued 效果。
  * 结束时不要移除遮罩，而是将其渐变为纯黑并保持覆盖；下一话背景加载完成后，
@@ -949,7 +941,6 @@ onMounted(() => {
   eventBus.on("loaded", handleEndLoading);
   window.addEventListener("ba-story-resource-update", handleResourceUpdate);
   window.addEventListener("ba-story-resource-fatal", handleResourceFatal);
-  eventBus.on("replayStory", handleReplayStory);
 });
 onUnmounted(() => {
   titleFrameCleanup?.();
@@ -989,7 +980,6 @@ onUnmounted(() => {
   stopCacheStatsPolling();
   window.removeEventListener("ba-story-resource-update", handleResourceUpdate);
   window.removeEventListener("ba-story-resource-fatal", handleResourceFatal);
-  eventBus.off("replayStory", handleReplayStory);
 });
 function buildTranslatorInfo(translator: string) {
   if (translator) {

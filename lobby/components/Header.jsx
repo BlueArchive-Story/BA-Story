@@ -1,12 +1,11 @@
 import React, { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { LANGUAGES } from "../../shared/texts.js";
+import { PlayerSettingsHost } from "./PlayerSettingsHost";
 import { getPublicAssetUrl } from "../../shared/utils.ts";
 import { getResourceData, subscribeResourceData } from "../stores/resourceData.js";
 
-export function Header({ t, language, setLanguage, voiceLanguage, setVoiceLanguage, userName, setUserName, onHome, isClubDetail = false }) {
+export function Header({ t, language, voiceLanguage, onHome }) {
   const resourceData = useSyncExternalStore(subscribeResourceData, getResourceData, getResourceData);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const settingsRef = useRef(null);
   const topbarBackgroundRef = useRef(null);
   useEffect(() => {
     const canvas = topbarBackgroundRef.current;
@@ -39,17 +38,6 @@ export function Header({ t, language, setLanguage, voiceLanguage, setVoiceLangua
       image.onerror = null;
     };
   }, []);
-  useEffect(() => {
-    if (!settingsOpen) return undefined;
-    const closeOnOutside = (event) => { if (!settingsRef.current?.contains(event.target)) setSettingsOpen(false); };
-    const closeOnEscape = (event) => { if (event.key === "Escape") setSettingsOpen(false); };
-    document.addEventListener("pointerdown", closeOnOutside);
-    window.addEventListener("keydown", closeOnEscape);
-    return () => {
-      document.removeEventListener("pointerdown", closeOnOutside);
-      window.removeEventListener("keydown", closeOnEscape);
-    };
-  }, [settingsOpen]);
   return (
     <header className="topbar">
       <div className="topbar-background" aria-hidden="true">
@@ -71,33 +59,17 @@ export function Header({ t, language, setLanguage, voiceLanguage, setVoiceLangua
         </div>
       </div>
       <div className="topbar-actions">
-        <div className="topbar-settings-control" ref={settingsRef}>
-          <button className="topbar-action-button" type="button" aria-label="设置" aria-expanded={settingsOpen} onClick={() => setSettingsOpen((open) => !open)}>
+        <div className="topbar-settings-control">
+          <button className="topbar-action-button" type="button" aria-label="设置" aria-expanded={settingsOpen} onClick={() => setSettingsOpen(true)}>
             <img src={getPublicAssetUrl("Common_Top_Option_Btn.png")} alt="" draggable="false" />
           </button>
-          {settingsOpen && <div className="topbar-settings-panel" role="dialog" aria-label="设置">
-            <div className="language-control">
-              <label htmlFor="page-language">{t.interfaceLanguageLabel}</label>
-              <select id="page-language" aria-label={t.languageLabel} value={language} onChange={(event) => setLanguage(event.target.value)}>
-                {LANGUAGES.map((item) => <option key={item.code} value={item.code}>{t[`languageName_${item.code}`] || item.label}</option>)}
-              </select>
-            </div>
-            <div className="language-control voice-language-control">
-              <label htmlFor="story-voice-language">{t.voiceLanguageLabel}</label>
-              <select id="story-voice-language" aria-label={t.voiceLanguageLabel} value={voiceLanguage} onChange={(event) => setVoiceLanguage(event.target.value)}>
-                {[{ code: "cn", label: t.voiceCn }, { code: "jp", label: t.voiceJp }, { code: "kr", label: t.voiceKr }].map((item) => <option key={item.code} value={item.code}>{item.label}</option>)}
-              </select>
-            </div>
-            <div className="username-control">
-              <label htmlFor="story-user-name">{t.userNameLabel}</label>
-              <input id="story-user-name" aria-label={t.userNameLabel} type="text" maxLength={40} value={userName} onChange={(event) => setUserName(event.target.value)} placeholder={t.userNamePlaceholder || "sensei"} />
-            </div>
-          </div>}
+
         </div>
         <button className="topbar-action-button" type="button" aria-label="首页" onClick={onHome}>
           <img src={getPublicAssetUrl("Common_Top_Home_Btn.png")} alt="" draggable="false" />
         </button>
       </div>
+      {settingsOpen && <PlayerSettingsHost language={language} voiceLanguage={voiceLanguage} onClose={() => setSettingsOpen(false)} />}
     </header>
   );
 }

@@ -19,7 +19,6 @@ export interface BgParams {
 }
 
 export type Events = {
-  replayStory: undefined;
   toggleScreenOrientation: undefined;
   //通用
   /**

@@ -13,9 +13,9 @@ const UiState: UiState = {
   tabActivated: ref(false),
   volume: ref({
     masterVolume: saveVolume.masterVolume ?? 1,
-    bgmVolume: saveVolume.bgmVolume || 0.3,
-    sfxVolume: saveVolume.sfxVolume || 1,
-    voiceVolume: saveVolume.voiceVolume || 1,
+    bgmVolume: saveVolume.bgmVolume ?? 0.3,
+    sfxVolume: saveVolume.sfxVolume ?? 1,
+    voiceVolume: saveVolume.voiceVolume ?? 1,
   }),
   playing: ref({
     typingSpeed: savePlayingSetting.typingSpeed || 40,
@@ -39,9 +39,9 @@ export function disposeUiState() {
   };
   UiState.volume.value = {
     masterVolume: saveVolume.masterVolume ?? 1,
-    bgmVolume: saveVolume.bgmVolume || 0.3,
-    sfxVolume: saveVolume.sfxVolume || 1,
-    voiceVolume: saveVolume.voiceVolume || 1,
+    bgmVolume: saveVolume.bgmVolume ?? 0.3,
+    sfxVolume: saveVolume.sfxVolume ?? 1,
+    voiceVolume: saveVolume.voiceVolume ?? 1,
   };
   UiState.autoMode.value = false;
   UiState.tabActivated.value = false;

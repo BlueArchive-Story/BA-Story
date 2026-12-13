@@ -2,18 +2,13 @@ import React, { useEffect, useRef, useState, forwardRef, useImperativeHandle } f
 import { createApp, h, shallowReactive } from "vue";
 import { createPinia } from "pinia";
 import BaStoryPlayer from "../../player-lib/BaStoryPlayer.vue";
+import { getPlayerDesignSize } from "../../player-lib/layers/uiLayer/utils";
 
-const DESIGN_WIDTH = 1280;
-const DESIGN_HEIGHT = 720;
 
 function getPlayerSize() {
   const viewportWidth = Math.max(1, window.visualViewport?.width || window.innerWidth);
   const viewportHeight = Math.max(1, window.visualViewport?.height || window.innerHeight);
-  const scale = Math.min(viewportWidth / DESIGN_WIDTH, viewportHeight / DESIGN_HEIGHT);
-  return {
-    width: Math.max(1, Math.round(DESIGN_WIDTH * scale)),
-    height: Math.max(1, Math.round(DESIGN_HEIGHT * scale)),
-  };
+  return getPlayerDesignSize(viewportWidth, viewportHeight);
 }
 
 const StoryPlayer = forwardRef(function StoryPlayer(

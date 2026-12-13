@@ -4,10 +4,10 @@ import { ArrowUp } from "lucide-react";
 
 const zoomCharIconUrl = `${import.meta.env.BASE_URL}assets/Common_Icon_ZoomChar.png`;
 
-export function OrientationOverlay({ t, onEnterLandscape, busy = false }) {
+export function OrientationOverlay({ t, onEnterLandscape, busy = false, backgroundUrl }) {
   if (typeof document === "undefined") return null;
   return createPortal(
-    <div className="orientation-screen" role="dialog" aria-modal="true">
+    <div className="orientation-screen" style={backgroundUrl ? { backgroundImage: `url("${backgroundUrl}")` } : undefined} role="dialog" aria-modal="true">
       <div className="orientation-content">
         <div className="orientation-icon">
           <img className="orientation-icon-image" src={zoomCharIconUrl} alt="" draggable="false" />

@@ -1,8 +1,10 @@
 import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
 import gsap from "gsap";
 import { Howler } from "howler";
+import { watch as watchVue } from "vue";
+import { useUiState } from "../player-lib/stores/state.ts";
 import { TEXT } from "../shared/texts.js";
-import { LANGUAGE_HTML_MAP, MAIN_STORY_RESOURCES, dataUrl, getResourcesUrl, loadResources, loadCachedFontFace } from "../shared/utils.ts";
+import { LANGUAGE_HTML_MAP, MAIN_STORY_RESOURCES, dataUrl, getResourcesUrl, loadResources } from "../shared/utils.ts";
 import { getDataDBJson, initializeDataDB } from "../shared/data/database";
 import { useOrientation } from "./hooks/useOrientation";
 import { useClickEffect } from "./hooks/useClickEffect";
@@ -36,11 +38,53 @@ const LOADING_AVATAR_URLS = [
   "https://webcnstatic.yostar.net/ba_cn_web/prod/web/assets/avatar3.5e643647.png",
   "https://webcnstatic.yostar.net/ba_cn_web/prod/web/assets/avatar4.be61bf91.png",
 ];
+const LOADING_AVATAR_LOCAL_URLS = [
+  `${import.meta.env.BASE_URL}loading/avatar1.c18ce793.png`,
+  `${import.meta.env.BASE_URL}loading/avatar2.916294c1.png`,
+  `${import.meta.env.BASE_URL}loading/avatar3.5e643647.png`,
+  `${import.meta.env.BASE_URL}loading/avatar4.be61bf91.png`,
+];
 const LOADING_BACKGROUND_URLS = [
   "https://webcnstatic.yostar.net/ba_cn_web/prod/web/assets/loading_bg_pc.ba246778.png",
   "https://webcnstatic.yostar.net/ba_cn_web/prod/web/assets/loading_bg_sp.07a2330c.png",
 ];
+const LOADING_BACKGROUND_LOCAL_URLS = [
+  `${import.meta.env.BASE_URL}loading/loading_bg_pc.ba246778.png`,
+  `${import.meta.env.BASE_URL}loading/loading_bg_sp.07a2330c.png`,
+];
 const STARTUP_TITLE_FONT_URL = "https://webcnstatic.yostar.net/ba_cn_web/prod/web/assets/TVPS-Vain-Capital-2.cca90a05.ttf";
+const STARTUP_TITLE_FONT_LOCAL_URL = `${import.meta.env.BASE_URL}font/TVPS-Vain-Capital-2.cca90a05.ttf`;
+async function loadStartupTitleFont() {
+  const loadFont = (url, timeoutMs = 7000) => new Promise(resolve => {
+    if (typeof FontFace === "undefined" || !document.fonts) {
+      resolve(false);
+      return;
+    }
+    let settled = false;
+    const timeout = window.setTimeout(() => {
+      settled = true;
+      resolve(false);
+    }, timeoutMs);
+    new FontFace("TVPS-Vain-Capital-2", `url("${url}")`, { display: "swap" }).load().then(face => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timeout);
+      document.fonts.add(face);
+      resolve(true);
+    }).catch(() => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timeout);
+      resolve(false);
+    });
+  });
+  if (await loadFont(STARTUP_TITLE_FONT_URL)) return true;
+  console.warn(`[启动字体远程加载失败，使用本地资源] ${STARTUP_TITLE_FONT_URL}`);
+  const localUrl = new URL(STARTUP_TITLE_FONT_LOCAL_URL, document.baseURI).href;
+  const localLoaded = await loadFont(localUrl);
+  if (!localLoaded) console.warn(`[启动字体本地加载失败] ${localUrl}`);
+  return localLoaded;
+}
 let languageFontRequestId = 0;
 function clearLocalStoryFont() {
   if (typeof document === "undefined") return;
@@ -116,7 +160,6 @@ export function App({ active = true } = {}) {
       if (requestId !== storyLoadRequestRef.current) return;
       setLoadedStoryData(data);
       setPlayerResourcesLoading(true);
-      setPlayerReplayKey(0);
       setPlayingStorySelection({ story, episode, groupIndex, groupCount: groupIds.length });
     } catch (error) {
       if (requestId === storyLoadRequestRef.current) {
@@ -142,6 +185,8 @@ export function App({ active = true } = {}) {
   const [dataDBRetryKey, setDataDBRetryKey] = useState(0);
   const [dataDBLoadingText, setDataDBLoadingText] = useState("Loading fonts...");
   const [loadingAvatarIndex, setLoadingAvatarIndex] = useState(0);
+  const [loadingAvatarUrls, setLoadingAvatarUrls] = useState(LOADING_AVATAR_URLS);
+  const [loadingBackgroundUrls, setLoadingBackgroundUrls] = useState(LOADING_BACKGROUND_URLS);
   const loadingAvatarRef = useRef(null);
   const startupFontsReadyRef = useRef(false);
   const loadingProgressPartsRef = useRef({ database: 0, audio: 0, critical: 0, font: 0 });
@@ -179,7 +224,6 @@ export function App({ active = true } = {}) {
   const [storyLoadError, setStoryLoadError] = useState("");
   const [failedStorySelection, setFailedStorySelection] = useState(null);
   const storyLoadRequestRef = useRef(0);
-  const [playerReplayKey, setPlayerReplayKey] = useState(0);
   const detailTransitionLock = useRef(false);
   const workDetailTransitionLock = useRef(false);
   const affinityStudentTransitionLock = useRef(false);
@@ -277,17 +321,6 @@ export function App({ active = true } = {}) {
   }, [language]);
 
   useEffect(() => {
-    if (!playingStorySelection) return undefined;
-    const handleReplayRequest = () => {
-      // 改变 key 会完整卸载旧 Vue/Pixi/音频实例，再创建新播放器并重新加载剧情资源。
-      setPlayerResourcesLoading(true);
-      setPlayerReplayKey((key) => key + 1);
-    };
-    window.addEventListener("ba-player-replay-request", handleReplayRequest);
-    return () => window.removeEventListener("ba-player-replay-request", handleReplayRequest);
-  }, [playingStorySelection]);
-
-  useEffect(() => {
     const onLanguageChange = (event) => {
       const value = event.detail;
       if (["cn", "en", "kr", "jp", "tw", "th"].includes(value)) {
@@ -325,6 +358,35 @@ export function App({ active = true } = {}) {
   const audioRef = useRef(null);
   const buttonTouchAudioRef = useRef(null);
   const menuBgmBlockedRef = useRef(false);
+  const uiState = useUiState();
+  const getAudioLevels = () => {
+    const current = uiState.volume.value;
+    const normalize = value => {
+      const numeric = Number(value ?? 1);
+      return Number.isFinite(numeric) ? Math.max(0, Math.min(1, numeric)) : 1;
+    };
+    return {
+      master: normalize(current.masterVolume),
+      bgm: normalize(current.bgmVolume),
+      sfx: normalize(current.sfxVolume),
+    };
+  };
+  const applyLobbyAudioSettings = () => {
+    const levels = getAudioLevels();
+    Howler.volume(levels.master);
+    audioRef.current?.volume?.(levels.bgm);
+    finalVolumeAudioRef.current?.volume?.(levels.bgm);
+    buttonTouchAudioRef.current?.volume?.(levels.sfx);
+  };
+
+  useEffect(() => {
+    const stopWatching = watchVue(
+      () => ({ ...uiState.volume.value }),
+      applyLobbyAudioSettings,
+      { deep: true, immediate: true }
+    );
+    return () => stopWatching();
+  }, []);
 
   const transitionMenuBgm = (mode, duration = 1500) => {
     const mainAudio = audioRef.current;
@@ -332,13 +394,15 @@ export function App({ active = true } = {}) {
     const targetAudio = mode === "final" ? finalAudio : mainAudio;
     const sourceAudio = mode === "final" ? mainAudio : finalAudio;
     if (!targetAudio) return;
+    const bgmVolume = getAudioLevels().bgm;
+    applyLobbyAudioSettings();
     if (menuBgmTransitionTimerRef.current) window.clearTimeout(menuBgmTransitionTimerRef.current);
     const token = ++menuBgmTransitionTokenRef.current;
     const sourcePlaying = Boolean(sourceAudio?.playing?.());
     const targetPlaying = Boolean(targetAudio.playing?.());
     if (!sourcePlaying) {
+      targetAudio.volume(bgmVolume);
       if (!targetPlaying) targetAudio.play();
-      targetAudio.volume(1);
       return;
     }
     const sourceVolume = Number(sourceAudio.volume?.() ?? 1);
@@ -348,13 +412,13 @@ export function App({ active = true } = {}) {
       targetAudio.volume(0);
       targetAudio.play();
     }
-    targetAudio.fade(targetVolume, 1, duration);
+    targetAudio.fade(targetVolume, bgmVolume, duration);
     sourceAudio.fade(sourceVolume, 0, duration);
     menuBgmTransitionTimerRef.current = window.setTimeout(() => {
       if (token !== menuBgmTransitionTokenRef.current) return;
       sourceAudio.stop();
-      sourceAudio.volume(1);
-      targetAudio.volume(1);
+      sourceAudio.volume(bgmVolume);
+      targetAudio.volume(getAudioLevels().bgm);
       menuBgmTransitionTimerRef.current = null;
     }, duration + 80);
   };
@@ -369,17 +433,17 @@ export function App({ active = true } = {}) {
     menuBgmTransitionTokenRef.current += 1;
     audioRef.current?.stop?.();
     finalVolumeAudioRef.current?.stop?.();
-    audioRef.current?.volume?.(1);
-    finalVolumeAudioRef.current?.volume?.(1);
     buttonTouchAudioRef.current?.stop?.();
     // 关闭剧情前停止 Howler 音频；不再操作 document 内的原生 audio/video 元素。
     Howler.stop();
+    applyLobbyAudioSettings();
   };
 
   // 卡片点击音效播放函数
   const playButtonTouchSound = () => {
     try {
       if (!buttonTouchAudioRef.current) return;
+      buttonTouchAudioRef.current.volume(getAudioLevels().sfx);
       buttonTouchAudioRef.current.stop();
       buttonTouchAudioRef.current.play();
     } catch {
@@ -425,7 +489,7 @@ export function App({ active = true } = {}) {
       publishLoadingProgress();
     }
     const fontTasks = [loadLocalLanguageFont(language)];
-    if (isStartupFontPhase) fontTasks.push(loadCachedFontFace("TVPS-Vain-Capital-2", STARTUP_TITLE_FONT_URL).then(loaded => { if (!loaded) console.warn("[启动字体加载失败] TVPS-Vain-Capital-2"); }));
+    if (isStartupFontPhase) fontTasks.push(loadStartupTitleFont());
     void Promise.all(fontTasks).then(async () => {
       if (typeof document !== "undefined" && document.fonts?.ready) await document.fonts.ready.catch(() => {});
       if (!alive || !isStartupFontPhase || startupFontsReadyRef.current) return;
@@ -450,9 +514,9 @@ export function App({ active = true } = {}) {
     publishLoadingProgress();
     const assetBase = import.meta.env.BASE_URL;
     const startupImages = [
-      ...LOADING_AVATAR_URLS,
-      ...LOADING_BACKGROUND_URLS,
-      ...["Common_Icon_ZoomChar.png", "Common_Btn_Blue.png", "Common_Btn_Gray.png"].map(name => `${assetBase}assets/${name}`),
+      ...LOADING_AVATAR_URLS.map((url, index) => ({ url, fallbackUrl: LOADING_AVATAR_LOCAL_URLS[index], type: "avatar", index })),
+      ...LOADING_BACKGROUND_URLS.map((url, index) => ({ url, fallbackUrl: LOADING_BACKGROUND_LOCAL_URLS[index], type: "background", index })),
+      ...["Common_Icon_ZoomChar.png", "Common_Btn_Blue.png", "Common_Btn_Gray.png"].map(name => ({ url: `${assetBase}assets/${name}`, fallbackUrl: "", type: "asset" })),
     ];
     let criticalDone = 0;
     const criticalTotal = startupImages.length + 1;
@@ -463,12 +527,26 @@ export function App({ active = true } = {}) {
         publishLoadingProgress();
       }
     };
-    const startupImagesReady = Promise.all(startupImages.map(async url => {
-      const loaded = await preloadImageResource(url, 7000);
-      if (!loaded) console.warn(`[启动图片预加载失败] ${url}`);
+    const startupImagesReady = Promise.all(startupImages.map(async asset => {
+      let resolvedUrl = asset.url;
+      const loaded = await preloadImageResource(asset.url, 7000);
+      if (!loaded && asset.fallbackUrl) {
+        console.warn(`[启动图片远程加载失败，使用本地资源] ${asset.url}`);
+        resolvedUrl = asset.fallbackUrl;
+        const fallbackLoaded = await preloadImageResource(asset.fallbackUrl, 7000);
+        if (!fallbackLoaded) console.warn(`[启动图片本地加载失败] ${asset.fallbackUrl}`);
+      } else if (!loaded) {
+        console.warn(`[启动图片预加载失败] ${asset.url}`);
+      }
       reportCritical();
-      return loaded;
-    }));
+      return { ...asset, resolvedUrl };
+    })).then(resolvedImages => {
+      if (alive) {
+        setLoadingAvatarUrls(resolvedImages.filter(asset => asset.type === "avatar").sort((a, b) => a.index - b.index).map(asset => asset.resolvedUrl));
+        setLoadingBackgroundUrls(resolvedImages.filter(asset => asset.type === "background").sort((a, b) => a.index - b.index).map(asset => asset.resolvedUrl));
+      }
+      return resolvedImages;
+    });
     const aronaSpritesReady = preloadLoadingNowAssets().then(images => {
       const loaded = Object.values(images || {}).every(image => image?.complete && image?.naturalWidth > 0);
       if (!loaded) console.warn("[Arona LoadingNow] 部分动画精灵加载失败");
@@ -494,6 +572,7 @@ export function App({ active = true } = {}) {
       if (themeAudio) { themeAudio.loop(true); audioRef.current = themeAudio; }
       if (finalVolumeAudio) { finalVolumeAudio.loop(true); finalVolumeAudioRef.current = finalVolumeAudio; }
       if (buttonTouchAudio) buttonTouchAudioRef.current = buttonTouchAudio;
+      applyLobbyAudioSettings();
     });
     Promise.all([visualsReady, audioReady]).then(() => {
       if (alive) {
@@ -878,11 +957,11 @@ export function App({ active = true } = {}) {
 
   if (!resourcesReady || !loadingComplete) {
     return (
-      <main className={`loading-wrapper ${loadingVisualsReady ? "loading-assets-ready" : ""}`} aria-live="polite" aria-busy="true">
+      <main className={`loading-wrapper ${loadingVisualsReady ? "loading-assets-ready" : ""}`} style={{ "--loading-bg-pc": `url("${loadingBackgroundUrls[0]}")`, "--loading-bg-sp": `url("${loadingBackgroundUrls[1]}")` }} aria-live="polite" aria-busy="true">
         {loadingVisualsReady && <div className="avatar-img" ref={loadingAvatarRef} aria-hidden="true">
-          <img src={LOADING_AVATAR_URLS[loadingAvatarIndex]} alt="" />
+          <img src={loadingAvatarUrls[loadingAvatarIndex]} alt="" />
           <div className="hide">
-            {LOADING_AVATAR_URLS.map((src, index) => <img key={index} src={src} alt="" />)}
+            {loadingAvatarUrls.map((src, index) => <img key={index} src={src} alt="" />)}
           </div>
         </div>}
         <div className="progress-wrapper">
@@ -908,7 +987,7 @@ export function App({ active = true } = {}) {
       }}
     >
     {mainStoryOpen && <div className="main-story-frame">
-      <Header t={{ ...t, pageTitle: MAIN_STORY_UI_TEXTS.pageTitle[({ cn: "Cn", en: "En", kr: "Kr", jp: "Jp", tw: "Tw", th: "Th" })[language] || "Cn"] }} language={language} setLanguage={setLanguage} voiceLanguage={voiceLanguage} setVoiceLanguage={setVoiceLanguage} userName={userName} setUserName={setUserName} onHome={returnToScenarioMenu}/>
+      <Header t={{ ...t, pageTitle: MAIN_STORY_UI_TEXTS.pageTitle[({ cn: "Cn", en: "En", kr: "Kr", jp: "Jp", tw: "Tw", th: "Th" })[language] || "Cn"] }} language={language} voiceLanguage={voiceLanguage} onHome={returnToScenarioMenu}/>
       <MainStoryPanel
         key={`series-${mainStorySeries}`}
         series={mainStorySeries}
@@ -938,7 +1017,7 @@ export function App({ active = true } = {}) {
       />
       {storyInfoSelection && <StoryInfoModal story={storyInfoSelection.story} episode={storyInfoSelection.episode} language={language} userName={userName} onClose={() => setStoryInfoSelection(null)} onEnter={(story, episode) => { stopMenuAudio(); playButtonTouchSound(); setStoryInfoSelection(null); void loadAndPlayEpisode(story, episode); }} />}
     </div>}
-    {!mainStoryOpen && <Header t={(archiveOpen || affinityStoryOpen || workStoryOpen || eventStoryOpen) ? { ...t, pageTitle: t.archiveTitle } : groupStoryOpen ? { ...t, pageTitle: miniStoryMode ? t.affinity : (clubDetailOpen ? t.clubDetailTitle : t.clubTitle) } : t} language={language} setLanguage={setLanguage} voiceLanguage={voiceLanguage} setVoiceLanguage={setVoiceLanguage} userName={userName} setUserName={setUserName} onHome={returnToScenarioMenu} isClubDetail={groupStoryOpen && clubDetailOpen}/>}
+    {!mainStoryOpen && <Header t={(archiveOpen || affinityStoryOpen || workStoryOpen || eventStoryOpen) ? { ...t, pageTitle: t.archiveTitle } : groupStoryOpen ? { ...t, pageTitle: miniStoryMode ? t.affinity : (clubDetailOpen ? t.clubDetailTitle : t.clubTitle) } : t} language={language} voiceLanguage={voiceLanguage} onHome={returnToScenarioMenu}/>}
       <section key={sceneEntryKey} className={`story-layout ${mainStoryOpen || archiveOpen || affinityStoryOpen || workStoryOpen || eventStoryOpen ? "story-layout-hidden" : ""}`} aria-label={t.pageTitle}>
         <div className="main-stack">
           <StoryCard
@@ -1031,7 +1110,7 @@ export function App({ active = true } = {}) {
       </>}
       {playingStorySelection && loadedStoryData && <StoryPlayer
         className="ba-story-player-page"
-        key={`${playingStorySelection.story?.id ?? "story"}-${playingStorySelection.episode?.id ?? "episode"}-${playingStorySelection.groupIndex ?? 0}-${playerReplayKey}`}
+        key={`${playingStorySelection.story?.id ?? "story"}-${playingStorySelection.episode?.id ?? "episode"}-${playingStorySelection.groupIndex ?? 0}`}
         story={loadedStoryData}
         dataUrl={dataUrl}
         width={1280}
@@ -1066,7 +1145,7 @@ export function App({ active = true } = {}) {
       </div>}
       {blackout && <div className={`story-scene-blackout ${blackout === "fade" || blackout === "player-fade" ? "is-fading" : "is-cover"} ${blackout.startsWith("player-") ? "story-player-exit-blackout" : ""}`} aria-hidden="true"><LoadingNowAnimation className="loading-now-corner blackout-loading-now" /></div>}
       {shouldShowOrientationOverlay && (
-        <OrientationOverlay t={t} onEnterLandscape={enterLandscape} busy={orientationBusy} />
+        <OrientationOverlay t={t} onEnterLandscape={enterLandscape} busy={orientationBusy} backgroundUrl={loadingBackgroundUrls[1]} />
       )}
       {orientationError && <div role="alert" style={{ position: "fixed", left: 16, right: 16, bottom: "max(16px, env(safe-area-inset-bottom))", zIndex: 2147483003, padding: "14px 16px", borderRadius: 10, background: "rgba(25, 31, 42, .96)", color: "#fff", fontSize: 14, lineHeight: 1.5, boxShadow: "0 6px 24px rgba(0,0,0,.3)", overflowWrap: "anywhere" }}><div>{orientationError}</div><button type="button" onClick={dismissOrientationError} style={{ marginTop: 8, padding: "5px 12px", border: "1px solid rgba(255,255,255,.45)", borderRadius: 6, background: "transparent", color: "#fff" }}>关闭</button></div>}
     </main>

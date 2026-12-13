@@ -146,8 +146,6 @@ export function effectInit() {
     eventBus.emit("effectDone");
   });
   eventBus.on("removeEffect", removeEffect);
-  // 重播或停止时，防止旧剧情在 transitionIn 与 transitionOut 之间退出而遗留输入锁。
-  eventBus.on("replayStory", resetTransitionInput);
   eventBus.on("stop", resetTransitionInput);
 }
 

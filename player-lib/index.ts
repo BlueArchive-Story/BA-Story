@@ -190,12 +190,6 @@ export const eventEmitter = {
     });
     eventBus.on("isStoryLogShow", e => (eventEmitter.isStoryLogShow = e));
     let textDoneTimer: ReturnType<typeof setTimeout> | undefined;
-    eventBus.on("replayStory", () => {
-      // 重播不是在旧实例里重置节点：通知宿主卸载旧播放器并创建新实例，重新走资源加载流程。
-      if (typeof window !== "undefined") {
-        window.dispatchEvent(new CustomEvent("ba-player-replay-request"));
-      }
-    });
     eventBus.on("popupVideoDone", () => (eventEmitter.videoDone = true));
     eventBus.on("effectDone", () => (eventEmitter.effectDone = true));
     eventBus.on("characterDone", () => (eventEmitter.characterDone = true));

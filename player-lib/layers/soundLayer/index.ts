@@ -58,7 +58,7 @@ export function soundInit() {
     channel: "bgmVolume" | "sfxVolume" | "voiceVolume"
   ): number {
     const vol = UiState.volume.value;
-    return (vol.masterVolume ?? 1) * vol[channel];
+    return vol[channel];
   }
   watch(
     () => UiState.volume.value,
@@ -232,17 +232,6 @@ export function soundInit() {
   eventBus.on("playBgEffectSound", bgEffect => {
     playAudio({ soundUrl: usePlayerStore().bgEffectSoundUrl(bgEffect) });
   });
-  eventBus.on("replayStory", () => {
-    for (const sound of audioMap.values()) {
-      sound.stop();
-    }
-    bgm = undefined;
-    sfx = undefined;
-    sfxSoundVolume = 1;
-    voice = undefined;
-    emotionSound = undefined;
-  });
-
   eventBus.on("dispose", () => {
     soundDispose();
     window.removeEventListener("orientationchange", onAudioResume);

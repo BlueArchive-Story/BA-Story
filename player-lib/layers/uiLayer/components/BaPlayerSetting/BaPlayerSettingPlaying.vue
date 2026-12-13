@@ -1,97 +1,90 @@
 <script setup lang="ts">
-import { ElButton, ElInputNumber, ElRadio, ElRadioGroup } from "element-plus";
-import { inject, ref, watch, type Ref } from "vue";
+import { ElInputNumber, ElRadio, ElRadioGroup } from "element-plus";
+import { computed, inject, ref, watch, type Ref } from "vue";
 import { getUiI18n } from "../../utils";
 import { useUiState } from "@/stores/state";
 import { Language } from "@/types/store";
-import eventBus from "@/eventBus";
 
 const language = inject<Ref<Language>>("language", ref("Cn" as Language));
 const injectedVoiceLanguage = inject<Ref<string | undefined>>("voiceLanguage", ref("jp"));
 const voiceLanguage = ref(injectedVoiceLanguage.value || "jp");
-watch(injectedVoiceLanguage, (value) => {
+
+watch(injectedVoiceLanguage, value => {
   const next = value || "jp";
   if (voiceLanguage.value !== next) voiceLanguage.value = next;
 });
-watch(voiceLanguage, (value) => {
+
+watch(voiceLanguage, value => {
   const next = ["cn", "jp", "kr"].includes(value) ? value : "jp";
-  try { localStorage.setItem("ba-story-voice-language", next); } catch {}
+  try {
+    localStorage.setItem("ba-story-voice-language", next);
+  } catch {}
   if (typeof window !== "undefined") {
     window.dispatchEvent(new CustomEvent("ba-story-voice-language-change", { detail: next }));
   }
 });
+
 defineOptions({
   name: "BaPlayerSettingPlaying",
 });
 
 type SpeedOption = 20 | 40 | 60 | "custom";
-type WaitOption = 1000 | 1500 | 2500 | 3500;
+type WaitOption = 1000 | 1500 | 2500 | 3500 | "custom";
 
 const state = useUiState();
 const reserveValue: SpeedOption[] = [20, 40, 60];
-const typingSpeed = ref(state.playing.value.typingSpeed);
+const waitOptions: Exclude<WaitOption, "custom">[] = [1000, 1500, 2500, 3500];
+const typingSpeed = ref(Number(state.playing.value.typingSpeed) || 40);
 const selected = ref<SpeedOption>(
   reserveValue.includes(typingSpeed.value as SpeedOption)
     ? (typingSpeed.value as SpeedOption)
     : "custom"
 );
-const waitOptions: WaitOption[] = [1000, 1500, 2500, 3500];
-const autoWaitTime = ref<WaitOption>(
-  waitOptions.includes(state.playing.value.autoWaitTime as WaitOption)
-    ? (state.playing.value.autoWaitTime as WaitOption)
-    : 1500
+const normalizeAutoWaitTime = (value: unknown) => {
+  const numeric = Number(value);
+  if (!Number.isFinite(numeric)) return 1500;
+  return Math.min(60000, Math.max(100, Math.round(numeric)));
+};
+const autoWaitTime = ref(normalizeAutoWaitTime(state.playing.value.autoWaitTime));
+const selectedAutoWait = ref<WaitOption>(
+  waitOptions.includes(autoWaitTime.value as Exclude<WaitOption, "custom">)
+    ? (autoWaitTime.value as Exclude<WaitOption, "custom">)
+    : "custom"
 );
-if (!waitOptions.includes(state.playing.value.autoWaitTime as WaitOption)) {
-  state.playing.value.autoWaitTime = 1500;
-}
-const customTips = getUiI18n(
-  "playing-custom-setting-millisecond",
-  language.value
-).split("\n");
-const selectedUiLanguage = ref(String(language.value || "Cn").toLowerCase());
-watch(language, (value) => { selectedUiLanguage.value = String(value || "Cn").toLowerCase(); });
-watch(selectedUiLanguage, (value) => {
-  const next = ["cn", "en", "kr", "jp", "tw", "th"].includes(value) ? value : "cn";
-  try { localStorage.setItem("ba-story-language", next); } catch {}
-  if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("ba-story-language-change", { detail: next }));
-});
+const speedCustomTips = computed(() => getUiI18n("playing-custom-setting-millisecond", language.value).split("\n"));
+const waitCustomTips = computed(() => getUiI18n("playing-wait-custom-millisecond", language.value).split("\n"));
 
 watch(
   () => selected.value,
-  val => {
-    if (val !== "custom") {
-      typingSpeed.value = val;
-    }
+  value => {
+    if (value !== "custom") typingSpeed.value = value;
   }
 );
+
+watch(
+  () => selectedAutoWait.value,
+  value => {
+    if (value !== "custom") autoWaitTime.value = value;
+  }
+);
+
 watch(
   () => autoWaitTime.value,
-  val => {
-    state.playing.value.autoWaitTime = val;
+  value => {
+    state.playing.value.autoWaitTime = normalizeAutoWaitTime(value);
   }
 );
+
 watch(
   () => typingSpeed.value,
-  val => {
-    state.playing.value.typingSpeed = val;
+  value => {
+    state.playing.value.typingSpeed = Math.max(5, Number(value) || 5);
   }
 );
 </script>
 
 <template>
   <div class="ba-setting-section">
-    <div class="title">{{ getUiI18n("language-setting-title", language) }}</div>
-    <div class="divider" />
-    <p class="desc">{{ getUiI18n("language-setting-desc", language) }}</p>
-    <ElRadioGroup v-model="selectedUiLanguage" class="options">
-      <ElRadio value="cn">{{ getUiI18n("language-cn", language) }}</ElRadio>
-      <ElRadio value="en">{{ getUiI18n("language-en", language) }}</ElRadio>
-      <ElRadio value="kr">{{ getUiI18n("language-kr", language) }}</ElRadio>
-      <ElRadio value="jp">{{ getUiI18n("language-jp", language) }}</ElRadio>
-      <ElRadio value="tw">{{ getUiI18n("language-tw", language) }}</ElRadio>
-      <ElRadio value="th">{{ getUiI18n("language-th", language) }}</ElRadio>
-    </ElRadioGroup>
-    <div class="divider" />
     <div class="title">{{ getUiI18n("voice-setting-title", language) }}</div>
     <div class="divider" />
     <p class="desc">{{ getUiI18n("voice-setting-desc", language) }}</p>
@@ -105,46 +98,32 @@ watch(
     <div class="divider" />
     <p class="desc">{{ getUiI18n("playing-speed-desc", language) }}</p>
     <ElRadioGroup v-model="selected" class="options">
-      <ElRadio :value="60">{{
-        getUiI18n("playing-speed-slow", language)
-      }}</ElRadio>
-      <ElRadio :value="40">{{
-        getUiI18n("playing-speed-normal", language)
-      }}</ElRadio>
-      <ElRadio :value="20">{{
-        getUiI18n("playing-speed-fast", language)
-      }}</ElRadio>
-      <ElRadio value="custom">{{
-        getUiI18n("playing-custom-setting", language)
-      }}</ElRadio>
+      <ElRadio :value="60">{{ getUiI18n("playing-speed-slow", language) }}</ElRadio>
+      <ElRadio :value="40">{{ getUiI18n("playing-speed-normal", language) }}</ElRadio>
+      <ElRadio :value="20">{{ getUiI18n("playing-speed-fast", language) }}</ElRadio>
+      <ElRadio value="custom">{{ getUiI18n("playing-custom-setting", language) }}</ElRadio>
     </ElRadioGroup>
     <div v-if="selected === 'custom'" class="custom-row">
-      <span>{{ customTips[0] || "" }}</span>
-      <ElInputNumber
-        v-model="typingSpeed"
-        class="custom-input"
-        :max="500"
-        :min="5"
-        size="small"
-      />
-      <span>{{ customTips[1] || "" }}</span>
+      <span>{{ speedCustomTips[0] || "" }}</span>
+      <ElInputNumber v-model="typingSpeed" class="custom-input" :max="500" :min="5" size="small" />
+      <span>{{ speedCustomTips[1] || "" }}</span>
     </div>
     <div class="divider" />
     <div class="title">{{ getUiI18n("playing-auto-wait-title", language) }}</div>
     <div class="divider" />
     <p class="desc">{{ getUiI18n("playing-auto-wait-desc", language) }}</p>
-    <ElRadioGroup v-model="autoWaitTime" class="options">
+    <ElRadioGroup v-model="selectedAutoWait" class="options">
       <ElRadio :value="1000">{{ getUiI18n("playing-wait-fast", language) }}</ElRadio>
       <ElRadio :value="1500">{{ getUiI18n("playing-wait-normal", language) }}</ElRadio>
       <ElRadio :value="2500">{{ getUiI18n("playing-wait-slow", language) }}</ElRadio>
       <ElRadio :value="3500">{{ getUiI18n("playing-wait-slowest", language) }}</ElRadio>
+      <ElRadio value="custom">{{ getUiI18n("playing-wait-custom-setting", language) }}</ElRadio>
     </ElRadioGroup>
-    <div class="divider" />
-    <div class="title">{{ getUiI18n("playing-replay-title", language) }}</div>
-    <p class="desc">{{ getUiI18n("playing-replay-desc", language) }}</p>
-    <ElButton size="small" type="primary" @click="eventBus.emit('replayStory')">
-      {{ getUiI18n("playing-replay", language) }}
-    </ElButton>
+    <div v-if="selectedAutoWait === 'custom'" class="custom-row">
+      <span>{{ waitCustomTips[0] || "" }}</span>
+      <ElInputNumber v-model="autoWaitTime" class="custom-input" :max="60000" :min="100" :step="100" size="small" />
+      <span>{{ waitCustomTips[1] || "" }}</span>
+    </div>
   </div>
 </template>
 

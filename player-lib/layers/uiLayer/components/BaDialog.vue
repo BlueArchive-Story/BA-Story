@@ -1,6 +1,8 @@
 <script lang="ts" setup>
 import eventBus from "@/eventBus";
 
+const publicAssetBase = import.meta.env.BASE_URL;
+
 const props = defineProps({
   width: {
     type: String,
@@ -17,6 +19,7 @@ const props = defineProps({
 
 const emit = defineEmits<{
   (ev: "update:show", event: boolean): void;
+  (ev: "after-leave"): void;
 }>();
 
 function handleClose() {
@@ -28,13 +31,20 @@ function handleClose() {
 </script>
 
 <template>
-  <Transition name="dialog">
+  <Transition name="dialog" @after-leave="emit('after-leave')">
     <div class="ba-dialog" v-if="show" @mousedown.self="handleClose">
       <div
         class="ba-dialog-container"
         :style="{ width: props.width, height: props.height }"
       >
         <div class="ba-dialog-header">
+          <img
+            class="ba-dialog-deco-top-left"
+            :src="`${publicAssetBase}assets/Popup_Img_Deco_2.png`"
+            alt=""
+            aria-hidden="true"
+            draggable="false"
+          />
           <h3 class="ba-dialog-title">
             <span>{{ title }}</span>
           </h3>
@@ -49,7 +59,16 @@ function handleClose() {
           </button>
         </div>
         <div class="ba-dialog-content-wrapper">
-          <slot></slot>
+          <img
+            class="ba-dialog-deco-bottom-right"
+            :src="`${publicAssetBase}assets/Popup_Img_Deco_1.png`"
+            alt=""
+            aria-hidden="true"
+            draggable="false"
+          />
+          <div class="ba-dialog-content">
+            <slot></slot>
+          </div>
         </div>
       </div>
     </div>
@@ -99,19 +118,26 @@ function handleClose() {
       position: relative;
       flex: 0 0 auto;
       box-shadow: #d1d8da 0 1px 2px 0px;
-      background: no-repeat center/contain
-          linear-gradient(
-            58deg,
-            rgba(240, 240, 240, 0.1) 0%,
-            rgba(240, 240, 240, 1) 38%,
-            rgba(240, 240, 240, 1) 100%
-          ),
-        url(../assets/UITex_BGPoliLight_1.svg) rgb(164 216 237);
-      background-position: 0 30%;
-      background-size: 100%;
+      background: #fff;
       overflow: hidden;
 
+      .ba-dialog-deco-top-left {
+        position: absolute;
+        z-index: 1;
+        top: 0;
+        left: 0;
+        width: auto;
+        height: 100%;
+        max-width: 46%;
+        object-fit: contain;
+        object-position: left center;
+        pointer-events: none;
+        user-select: none;
+      }
+
       .ba-dialog-title {
+        position: relative;
+        z-index: 2;
         margin: 0.2em 0.5em 0 0.5em;
         font-weight: bold;
         font-size: 1.6em;
@@ -134,12 +160,14 @@ function handleClose() {
 
       .ba-dialog-close {
         display: inline;
+        line-height: 1;
         position: absolute;
         top: 50%;
         right: 0;
         transform: translateY(-50%);
         margin: 0;
         margin-right: 1em;
+        z-index: 2;
         border: none;
         background-color: initial;
         padding: 0;
@@ -152,19 +180,31 @@ function handleClose() {
     .ba-dialog-content-wrapper {
       position: relative;
       flex: 1 1 auto;
-      // 阴影效果
       margin-top: 2px;
-
-      background: no-repeat right bottom/contain
-          linear-gradient(
-            135deg,
-            rgba(255, 255, 255, 1) 0%,
-            rgba(255, 255, 255, 1) 67%,
-            rgba(255, 255, 255, 0.85) 85%,
-            rgba(255, 255, 255, 0) 100%
-          ),
-        repeat right -30% bottom/50% url(../assets/UITex_BGPoliLight_1.svg) rgb(135, 196, 232);
       min-height: 0;
+      overflow: hidden;
+      background: linear-gradient(135deg, #fff 0%, #f6fafc 100%);
+
+      .ba-dialog-deco-bottom-right {
+        position: absolute;
+        z-index: 0;
+        right: 0;
+        bottom: 0;
+        width: min(68%, 420px);
+        height: 100%;
+        object-fit: contain;
+        object-position: right bottom;
+        pointer-events: none;
+        user-select: none;
+      }
+
+      .ba-dialog-content {
+        position: relative;
+        z-index: 1;
+        width: 100%;
+        height: 100%;
+        min-height: 0;
+      }
     }
   }
 }

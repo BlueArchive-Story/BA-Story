@@ -79,6 +79,19 @@ function buttonAnimation(
   });
 }
 
+
+export function getPlayerDesignSize(viewportWidth: number, viewportHeight: number) {
+  const scale = Math.min(viewportWidth / 1280, viewportHeight / 720);
+  return {
+    width: Math.max(1, Math.round(1280 * scale)),
+    height: Math.max(1, Math.round(720 * scale)),
+  };
+}
+
+export function getPlayerUiFontSize(width: number, height: number) {
+  return Math.round(Math.min(width / 62.5, height / 35.15625, 20));
+}
+
 export { buttonAnimation, effectBtnMouseDown, effectBtnMouseUp };
 // i18n
 /* eslint-disable max-len */

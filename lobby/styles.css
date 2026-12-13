@@ -454,7 +454,10 @@ button {
     align-items: center;
     justify-content: center;
     padding: 24px;
-    background: url("https://webcnstatic.yostar.net/ba_cn_web/prod/web/assets/loading_bg_sp.07a2330c.png") center center / cover no-repeat;
+    background-color: #fff;
+    background-position: center center;
+    background-size: cover;
+    background-repeat: no-repeat;
     color: #344f7e;
     text-align: center;
 }
@@ -617,7 +620,7 @@ button, select {
     background-size: cover;
 }
 .loading-wrapper.loading-assets-ready {
-    background-image: url("https://webcnstatic.yostar.net/ba_cn_web/prod/web/assets/loading_bg_pc.ba246778.png");
+    background-image: var(--loading-bg-pc);
 }
 .loading-wrapper .avatar-img {
     width: 8.3333333333em;
@@ -716,7 +719,7 @@ button, select {
         background-size: cover;
     }
     .loading-wrapper.loading-assets-ready {
-        background-image: url("https://webcnstatic.yostar.net/ba_cn_web/prod/web/assets/loading_bg_sp.07a2330c.png");
+        background-image: var(--loading-bg-sp);
     }
     .loading-wrapper .avatar-img {
         width: 8em;
@@ -1123,43 +1126,6 @@ html:has(.ba-story-player-page), body:has(.ba-story-player-page) {
 .topbar-action-button:focus-visible img {
     filter: brightness(0) saturate(100%) invert(41%) sepia(20%) saturate(820%) hue-rotate(178deg) brightness(98%) contrast(90%);
 }
-.topbar-settings-panel {
-    position: absolute;
-    z-index: 60;
-    top: calc(100% + 7px);
-    right: -12px;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    width: min(340px, calc(100vw - 24px));
-    padding: 14px 16px;
-    border: 1px solid rgba(110, 137, 158, .24);
-    border-radius: 8px;
-    background: rgba(253, 253, 253, .98);
-    box-shadow: 0 5px 18px rgba(43, 65, 85, .18);
-    color: #39475b;
-}
-.topbar-settings-panel .language-control,
-.topbar-settings-panel .username-control {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    width: 100%;
-    min-width: 0;
-    gap: 10px;
-}
-.topbar-settings-panel .language-control label,
-.topbar-settings-panel .username-control label {
-    display: block;
-    flex: 0 1 auto;
-    white-space: nowrap;
-}
-.topbar-settings-panel .language-control select,
-.topbar-settings-panel .username-control input {
-    width: 160px;
-    max-width: 58%;
-    min-width: 0;
-}
 @media (max-width: 760px) {
     .topbar-resources {
         width: auto;
@@ -1197,4 +1163,17 @@ html:has(.ba-story-player-page), body:has(.ba-story-player-page) {
     .topbar-actions {
         gap: 7px;
     }
+}
+
+.lobby-player-settings-root {
+    position: fixed;
+    inset: 0;
+    z-index: 2147483000;
+    width: auto;
+    height: 100vh;
+    height: 100dvh;
+    transform: none;
+    pointer-events: auto;
+    box-sizing: border-box;
+    overflow: hidden;
 }

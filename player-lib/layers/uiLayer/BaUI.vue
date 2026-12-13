@@ -5,7 +5,7 @@ import { usePlayerStore } from "@/stores";
 import gsap from "gsap";
 import { computed, onMounted, onUnmounted, provide, ref, toRef, watch } from "vue";
 import BaChatLog from "./components/BaChatLog/BaChatLog.vue";
-import BaPlayerSetting from "./components/BaPlayerSetting/BaPlayerSetting.vue";
+import BaPlayerSettingDialog from "./components/BaPlayerSetting/BaPlayerSettingDialog.vue";
 import BaDialog from "./components/BaDialog.vue";
 import BaSelector from "./components/BaSelector.vue";
 import BaButton from "@/layers/uiLayer/components/BaButton.vue";
@@ -14,7 +14,7 @@ import { Language, StorySummary } from "@/types/store";
 import { useThrottleFn } from "@vueuse/core";
 import "./userInteract";
 import { useUiState } from "@/stores/state";
-import { getUiI18n } from "./utils";
+import { getPlayerUiFontSize, getUiI18n } from "./utils";
 
 const publicAssetBase = import.meta.env.BASE_URL;
 const showSummary = ref(false);
@@ -191,12 +191,7 @@ let handleBtnMouseUp = function (ev: Event) {
 };
 
 // baui em value, 根据height width计算
-const bauiem = computed(() => {
-  // 1000 / 16 == 62.5, 562.5 / 16 == 35.15625  开发时基准宽高
-  let minVal = Math.min(props.width / 62.5, props.height / 35.15625, 20);
-  let newVal = Math.round(minVal);
-  return newVal;
-});
+const bauiem = computed(() => getPlayerUiFontSize(props.width, props.height));
 
 // #86 全屏时 UI 层鼠标不可见
 const cursorStyle = ref("auto");
@@ -380,15 +375,11 @@ function getI18n(key: string) {
       <BaChatLog :show="showStoryLog" />
     </BaDialog>
 
-    <BaDialog
-      id="ba-player-setting"
-      :title="getI18n('setting')"
+    <BaPlayerSettingDialog
       v-model:show="showSetting"
-      width="min(580px, 80%)"
-      height="min(350px, 86%)"
-    >
-      <BaPlayerSetting />
-    </BaDialog>
+      :language="props.language"
+      :voice-language="props.voiceLanguage || 'jp'"
+    />
   </div>
 </template>
 
@@ -532,16 +523,9 @@ function getI18n(key: string) {
       flex-flow: nowrap column;
       padding-top: 0.18em;
       transform: translateY(-0.35em);
-      background: center/contain
-          linear-gradient(
-            130deg,
-            rgba(240, 240, 240, 1) 0%,
-            rgba(240, 240, 240, 0.9) 65%,
-            rgba(240, 240, 240, 0.6) 70%,
-            rgba(240, 240, 240, 0) 100%
-          ),
-        80px 45% url(../assets/UITex_BGPoliLight_1.svg) rgb(164 216 237);
-      background-size: 100%;
+      position: relative;
+      z-index: 1;
+      background: transparent;
       height: 100%;
     }
 
@@ -636,9 +620,5 @@ function getI18n(key: string) {
     }
   }
 
-  #ba-player-setting {
-    z-index: $ba-player-setting-z-index;
-    color: #32363c;
-  }
 }
 </style>

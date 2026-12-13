@@ -23,10 +23,10 @@ const language = inject<Ref<Language>>("language", ref("Cn" as Language));
 const state = useUiState();
 const volume = state.volume;
 const lastVolume = reactive({
-  masterVolume: volume.value.masterVolume || 1,
-  bgmVolume: volume.value.bgmVolume || 1,
-  sfxVolume: volume.value.sfxVolume || 1,
-  voiceVolume: volume.value.voiceVolume || 1,
+  masterVolume: volume.value.masterVolume ?? 1,
+  bgmVolume: volume.value.bgmVolume ?? 1,
+  sfxVolume: volume.value.sfxVolume ?? 1,
+  voiceVolume: volume.value.voiceVolume ?? 1,
 });
 
 const channelRows: { key: ChannelKey; data: BaSliderData }[] = [
