@@ -147,18 +147,12 @@
         :style="overrideTitleStyle"
         v-if="titleText.length"
       >
-        <div
-          class="title-border"
-          :style="{ '--side-padding': `${titleBorderPadding}px` }"
-        >
-          <img :src="'./assets/title_border__upper_left.svg'" alt="upper-left" />
-          <img :src="'./assets/title_border__upper_right.svg'" alt="upper-right" />
-          <img :src="'./assets/title_border__lower_right.svg'" alt="lower-right" />
-          <img :src="'./assets/title_border__lower_left.svg'" alt="lower-left" />
+        <div class="title-frame-stage" :style="titleFrameStageStyle">
+          <canvas ref="titleFrameCanvas" class="title-frame-canvas" aria-hidden="true" />
           <div
             ref="titleContain"
             class="title-contain"
-            :style="{ '--font-size': `${fontSize(4)}rem` }"
+            :style="{ '--font-size': `${titleFrameFontSize}rem` }"
             :data-translator="titleTranslatorContent"
           >
             <div class="sub-title" v-if="subTitleContent">
@@ -248,9 +242,11 @@ import {
   onUnmounted,
   reactive,
   ref,
+  watch,
 } from "vue";
 import TypingUnit from "./components/TypingUnit.vue";
 import TypingEmitter from "./utils/typingEmitter";
+import { renderScenarioTitleFrame } from "./utils/scenarioTitleFrame";
 import StUnit from "@/layers/textLayer/components/StUnit.vue";
 import { useUiState } from "@/stores/state";
 import { Text } from "@/types/common";
@@ -276,10 +272,11 @@ const toBeContinuedBg1 = ref<HTMLElement>(); // to be continued的背景
 const toBeContinuedText = ref<HTMLElement>(); // to be continued的字
 const toBeContinuedBlack = ref<HTMLElement>(); // continued结束时保持黑屏的遮罩
 const titleEL = ref<HTMLElement>(); // 大标题的el
+const titleFrameCanvas = ref<HTMLCanvasElement>();
+let titleFrameCleanup: (() => void) | undefined;
 const placeEL = ref<HTMLElement>(); // place的el
 const placeTranslatorEL = ref<HTMLElement>(); // 译者的el
 const nextEpisodeContainer = ref<HTMLElement>(); // 下一章的el
-const titleContain = ref<HTMLElement>(); // 标题内容的el, 为了实现scale效果
 const overrideTitleZIndex = ref<number>();
 const videoComponent = ref<HTMLVideoElement | null>(null);
 let popupVideoFinished = false;
@@ -845,25 +842,32 @@ function fontSize(multi: number) {
 const standardFontSize = computed(() => fontSize(2.5));
 const standardUnityFontSize = 64;
 
+const titleFrameStageStyle = computed(() => {
+  const width = Math.max(1, props.playerWidth || 1);
+  const height = Math.max(1, props.playerHeight || 1);
+  const stageWidth = Math.min(width, height * 16 / 9);
+  const stageHeight = stageWidth * 9 / 16;
+  return { width: `${stageWidth}px`, height: `${stageHeight}px` };
+});
+const titleFrameStageHeight = computed(() => {
+  const width = Math.max(1, props.playerWidth || 1);
+  const height = Math.max(1, props.playerHeight || 1);
+  return Math.min(height, width * 9 / 16);
+});
+const titleFrameFontSize = computed(() => Math.max(1.2, titleFrameStageHeight.value / 270));
 const overrideTitleStyle = computed(() => {
   if (overrideTitleZIndex.value) {
-    return {
-      "z-index": overrideTitleZIndex.value,
-    };
+    return { "z-index": overrideTitleZIndex.value, "backdrop-filter": showNextEpisode.value ? "none" : "blur(7px)" };
   }
-  return {
-    //当为nexetEpisode时取消背景模糊
-    "backdrop-filter": showNextEpisode.value ? "none" : "blur(7px)",
-  };
+  return { "backdrop-filter": showNextEpisode.value ? "none" : "blur(7px)" };
 });
+watch(() => titleText.value.length, length => {
+  titleFrameCleanup?.();
+  titleFrameCleanup = undefined;
+  if (length && titleFrameCanvas.value) titleFrameCleanup = renderScenarioTitleFrame(titleFrameCanvas.value);
+}, { flush: "post" });
 // 文本框总高度
 const dialogHeight = computed(() => props.playerHeight * 0.37);
-// 计算title的padding以让其符合边框第二边线
-const titleBorderWidth = 2280;
-const standardBorderWidth = 26;
-const titleBorderPadding = computed(
-  () => (props.playerWidth / titleBorderWidth) * standardBorderWidth
-);
 const updateTextDialogWidth = useThrottleFn(() => {
   if (!TextDialog.value) {
     return;
@@ -948,6 +952,8 @@ onMounted(() => {
   eventBus.on("replayStory", handleReplayStory);
 });
 onUnmounted(() => {
+  titleFrameCleanup?.();
+  titleFrameCleanup = undefined;
   setNextEpisodeTransitionActive(false);
   endingTimeline?.kill();
   toBeContinueTimeline?.kill();
@@ -1143,111 +1149,67 @@ $text-outline: -1px 0 black, 0 1px black, 1px 0 black, 0 -1px black;
   }
 
   .title-container {
-    $padding: 20px;
     opacity: 0;
     z-index: $text-layer-z-index + $title-z-index;
-    padding: $padding;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     color: white;
     text-align: center;
-    .title-border {
-      --side-padding: 0px;
-      $border-svg-size: 32px;
-      $border-opacity: 0.5;
-      $border-color: rgba(255, 255, 255, $border-opacity);
-
-      display: flex;
+    .title-frame-stage {
       position: relative;
-      justify-content: center;
-      align-items: center;
-      box-sizing: border-box;
-      border: 2px solid $border-color;
-      border-radius: 8px;
-      background: linear-gradient(to top, white, $border-color),
-        linear-gradient(to left, white, $border-color),
-        linear-gradient(to top, white, $border-color),
-        linear-gradient(to left, white, $border-color);
-      background-position: 31px 12px, 11px 32px, 31px calc(100% - 12px),
-        calc(100% - 12px) 32px;
-      background-size: calc(100% - 62px) 0.5px, 0.5px calc(100% - 65px),
-        calc(100% - 62px) 0.5px, 0.5px calc(100% - 65px);
-      background-repeat: no-repeat;
-      // width: calc(100% - 2 * #{$padding} - 2 * var(--side-padding));
+      flex: none;
+      aspect-ratio: 16 / 9;
+      overflow: hidden;
+    }
+    .title-frame-canvas {
+      position: absolute;
+      inset: 0;
+      display: block;
       width: 100%;
       height: 100%;
+      pointer-events: none;
+    }
+    .title-contain {
+      --font-size: 2rem;
+      --sub-title-font-size: calc(var(--font-size) * 0.6);
+      position: absolute;
+      top: 50%;
+      left: 0;
+      transform: translateY(-50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      padding: 0;
+      color: black;
+      font-weight: 700;
+      font-size: var(--font-size);
       line-height: 1;
-      img {
-        position: absolute;
-        opacity: $border-opacity;
-        filter: drop-shadow(0 0 0.2px white);
-        width: $border-svg-size;
-
-        &:nth-child(1) {
-          top: 0;
-          left: 0;
-        }
-        &:nth-child(2) {
-          top: 0;
-          right: 0;
-        }
-        &:nth-child(3) {
-          right: 0;
-          bottom: 0;
-        }
-        &:nth-child(4) {
-          bottom: 0;
-          left: 0;
+      background: none;
+      .sub-title {
+        margin-bottom: calc(var(--font-size) * 0.28);
+        font-size: var(--sub-title-font-size);
+        .sub-title-inner {
+          background: linear-gradient(0deg, #f6ed7e 0%, #f6ed7d 13%, transparent 13%) 0 calc(var(--font-size) * -0.12);
+          padding: 0 5px;
         }
       }
-
-      .title-contain {
-        --font-size: 2rem;
-        --sub-title-font-size: calc(var(--font-size) * 0.6);
+      .main-title {
+        color: #4a609a;
+      }
+      &::after {
         position: absolute;
+        bottom: calc(-8px - min(var(--font-size, 2rem), 16px));
         left: 0;
-        background: linear-gradient(
-            58deg,
-            rgba(240, 240, 240, 0.1) 0%,
-            rgba(240, 240, 240, 1) 38%,
-            rgba(240, 240, 240, 0.1) 100%
-          ),
-          url(../assets/UITex_BGPoliLight_1.svg) rgb(164 216 237)
-            no-repeat 0 30%;
-        background-size: 100%, 100%;
-        padding: var(--font-size) 0;
         width: 100%;
-        color: black;
-        font-weight: 700;
-        font-size: var(--font-size);
-        line-height: 1;
-        .sub-title {
-          margin-bottom: calc(var(--font-size) * 0.52);
-          font-size: var(--sub-title-font-size);
-          .sub-title-inner {
-            background: linear-gradient(
-                0deg,
-                #f6ed7e 0%,
-                #f6ed7d 13%,
-                transparent 13%
-              )
-              0 calc(var(--font-size) * -0.12);
-            padding: 0 5px;
-          }
-        }
-        .main-title {
-          color: #4a609a;
-        }
-        // 译者信息
-        &::after {
-          position: absolute;
-          bottom: calc(-8px - min(var(--font-size, 2rem), 16px));
-          left: 0;
-          width: 100%;
-          content: attr(data-translator);
-          color: white;
-          font-weight: 400;
-          font-size: min(var(--font-size), 16px);
-          text-shadow: $text-outline;
-        }
+        content: attr(data-translator);
+        color: white;
+        font-weight: 400;
+        font-size: min(var(--font-size), 16px);
+        text-shadow: $text-outline;
       }
     }
   }
