@@ -12,9 +12,7 @@ import {
 import { BGEffectHandlerFunction } from "@/types/effectLayer";
 import { OldFilmFilter } from "@pixi/filter-old-film";
 
-const BG_TvNoise_Sound: BGEffectHandlerFunction<
-  "BG_TvNoise_Sound"
-> = async () => {
+const BG_TvNoise_Sound: BGEffectHandlerFunction = async () => {
   // 原理是使用噪点滤镜产生电视机雪花的效果
   const { app } = usePlayerStore();
   const { width: appWidth, height: appHeight } = app.view;

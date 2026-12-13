@@ -2,7 +2,6 @@
  * 初始化背景层, 订阅player的剧情信息.
  */
 import eventBus from "@/eventBus";
-import { checkloadAssetAlias } from "@/index";
 import { usePlayerStore } from "@/stores";
 import gsap from "gsap";
 import { Application, Sprite, Assets, Texture } from "pixi.js";

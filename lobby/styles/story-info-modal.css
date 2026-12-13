@@ -1,3 +1,4 @@
+/* 剧情信息弹窗：章节信息、奖励说明、片段信息和进入操作。 */
 .story-info-backdrop {
     position: fixed;
     z-index: 100;
@@ -106,13 +107,6 @@
     line-height: 1.55;
     text-align: left;
     overflow-wrap: anywhere;
-}
-.story-info-segment-title {
-    margin: 10px 0 4px;
-    color: #303943;
-    font-size: 14px;
-    font-weight: 800;
-    line-height: 1.4;
 }
 .story-info-segment-description {
     margin: 0;

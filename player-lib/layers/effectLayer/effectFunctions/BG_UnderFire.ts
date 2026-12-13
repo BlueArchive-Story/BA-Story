@@ -10,7 +10,7 @@ import { loadSpriteSheet } from "../resourcesUtils";
 import { BGEffectHandlerFunction } from "@/types/effectLayer";
 import { Emitter, EmitterConfigV3 } from "@pixi/particle-emitter";
 
-const handler: BGEffectHandlerFunction<"BG_UnderFire"> = async function (
+const handler: BGEffectHandlerFunction = async function (
   resources,
   setting,
   options

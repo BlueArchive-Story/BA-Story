@@ -1,3 +1,4 @@
+/* 剧情详情布局：封面、标题、简介、章节列表和进入按钮。 */
 .story-detail-layout {
     position: absolute;
     inset: 10.5% 5.3% 8.5%;
@@ -293,22 +294,6 @@
     .story-detail-enter {
         font-size: clamp(12px, 2.7vw, 16px);
     }
-}
-.story-detail-notice {
-    position: absolute;
-    z-index: 30;
-    left: 50%;
-    bottom: 4%;
-    transform: translateX(-50%);
-    max-width: 80%;
-    padding: 8px 18px;
-    border: 1px solid rgba(255, 255, 255, .8);
-    border-radius: 8px;
-    background: rgba(36, 69, 103, .92);
-    color: #fff;
-    font-size: clamp(12px, 1.2vw, 16px);
-    box-shadow: 0 2px 8px rgba(25, 45, 63, .25);
-    overflow-wrap: anywhere;
 }
 
 .story-detail-episodes:not(.story-detail-episodes-direct) .story-detail-episode-index {

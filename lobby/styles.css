@@ -1,3 +1,4 @@
+/* 全局大厅样式：页面重置、首页卡片、顶部栏、加载态、播放器容器与场景切换。 */
 :root {
     font-family: "StoryLocalFont", "Noto Sans", "Yu Gothic", Meiryo, sans-serif;
     color: #354f7e;
@@ -23,6 +24,7 @@ button {
     outline: none;
     -webkit-tap-highlight-color: transparent;
 }
+/* 页面视口与基础容器。 */
 .screen {
     position: relative;
     width: 100vw;
@@ -31,6 +33,7 @@ button {
     isolation: isolate;
     background-color: #0b1320;
 }
+/* 大厅顶部栏及背景层。 */
 .topbar {
     position: absolute;
     z-index: 20;
@@ -126,21 +129,21 @@ button {
 }
 
 .screen.scene-entering .topbar {
-    animation: enterTopbar 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation: enter-topbar 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 .screen.scene-entering .main-stack {
-    animation: enterMainStack 0.55s cubic-bezier(0.2, 1.15, 0.4, 1) 0s both;
+    animation: enter-main-stack 0.55s cubic-bezier(0.2, 1.15, 0.4, 1) 0s both;
 }
 .screen.scene-entering .scenario-right-top .small-card.affinity {
-    animation: enterSmallCard 0.5s cubic-bezier(0.2, 1.15, 0.4, 1) 0.12s both;
+    animation: enter-small-card 0.5s cubic-bezier(0.2, 1.15, 0.4, 1) 0.12s both;
 }
 .screen.scene-entering .scenario-right-top .small-card.club {
-    animation: enterSmallCard 0.52s cubic-bezier(0.2, 1.15, 0.4, 1) 0.18s both;
+    animation: enter-small-card 0.52s cubic-bezier(0.2, 1.15, 0.4, 1) 0.18s both;
 }
 .screen.scene-entering .archive-card {
-    animation: enterArchiveCard 0.55s cubic-bezier(0.2, 1.15, 0.4, 1) 0.24s both;
+    animation: enter-archive-card 0.55s cubic-bezier(0.2, 1.15, 0.4, 1) 0.24s both;
 }
-@keyframes enterTopbar {
+@keyframes enter-topbar {
     0% {
         opacity: 0;
         transform: translateY(-100%);
@@ -150,7 +153,7 @@ button {
         transform: translateY(0);
     }
 }
-@keyframes enterMainStack {
+@keyframes enter-main-stack {
     0% {
         opacity: 0;
         transform: translate3d(-70px, 15px, 0) scale(0.94);
@@ -165,7 +168,7 @@ button {
         filter: blur(0);
     }
 }
-@keyframes enterSmallCard {
+@keyframes enter-small-card {
     0% {
         opacity: 0;
         transform: translate3d(50px, -15px, 0) scale(0.92);
@@ -180,7 +183,7 @@ button {
         filter: blur(0);
     }
 }
-@keyframes enterArchiveCard {
+@keyframes enter-archive-card {
     0% {
         opacity: 0;
         transform: translate3d(40px, 45px, 0) scale(0.93);
@@ -195,6 +198,7 @@ button {
         filter: blur(0);
     }
 }
+/* 首页主卡片、小卡片与卡片交互。 */
 .story-card {
     position: absolute;
     border: 0;
@@ -224,9 +228,9 @@ button {
     box-shadow: none;
 }
 .story-card.card-bounce {
-    animation: cardBounce 0.28s cubic-bezier(0.25, 1.4, 0.5, 1);
+    animation: card-bounce 0.28s cubic-bezier(0.25, 1.4, 0.5, 1);
 }
-@keyframes cardBounce {
+@keyframes card-bounce {
     0% {
         transform: scale(1);
     }
@@ -238,9 +242,9 @@ button {
     }
 }
 .main-stack .main-card.card-bounce {
-    animation: mainCardBounce 0.28s cubic-bezier(0.25, 1.4, 0.5, 1);
+    animation: main-card-bounce 0.28s cubic-bezier(0.25, 1.4, 0.5, 1);
 }
-@keyframes mainCardBounce {
+@keyframes main-card-bounce {
     0% {
         transform: scale(1);
     }
@@ -337,20 +341,6 @@ button {
     pointer-events: none;
     user-select: none;
 }
-.main-tag {
-    position: absolute;
-    top: -17px;
-    left: 28%;
-    padding: 2px 10px;
-    border-radius: 5px;
-    background: #aebbc6;
-    color: #e9eff2;
-    font-size: clamp(10px, 1.05vw, 16px);
-    font-weight: 700;
-    font-style: italic;
-    transform: rotate(-2.2deg);
-    white-space: nowrap;
-}
 .card-copy {
     position: absolute;
     right: 12%;
@@ -377,17 +367,6 @@ button {
     font-weight: 700;
     white-space: nowrap;
     letter-spacing: -.035em;
-}
-.card-footer {
-    position: absolute;
-    bottom: 2.1%;
-    left: 0;
-    right: 0;
-    text-align: center;
-    color: #a7bbc6;
-    font-size: clamp(8px, .8vw, 12px);
-    font-weight: 700;
-    letter-spacing: .08em;
 }
 .scenario-right-top {
     position: absolute;
@@ -427,9 +406,6 @@ button {
     font-size: clamp(11px, 1.1vw, 17px);
     margin-top: 4px;
 }
-.small-card .card-footer {
-    display: none;
-}
 .archive-card {
     position: absolute;
     left: 50.2%;
@@ -459,25 +435,6 @@ button {
     font-size: clamp(11px, 1.1vw, 17px);
     margin-top: 3px;
 }
-.archive-card .card-footer {
-    text-align: right;
-    right: 2%;
-    left: auto;
-    bottom: 3%;
-}
-.selection-hint {
-    position: absolute;
-    left: 50%;
-    bottom: 1.3%;
-    transform: translateX(-50%);
-    padding: 5px 14px;
-    color: #3d587e;
-    font-size: clamp(10px, .9vw, 13px);
-    background: rgba(238, 244, 244, .78);
-    border: 1px solid rgba(105, 143, 164, .35);
-    border-radius: 14px;
-    z-index: 30;
-}
 
 /* 竖屏模式或存在强制横屏遮罩时隐藏并禁用 ba-click-fx 点击特效 */
 @media (orientation: portrait) {
@@ -488,6 +445,7 @@ button {
 }
 
 /* 提示旋转遮罩层层级设高，并禁止任何点击特效穿透 */
+/* 移动设备横屏提示。 */
 .orientation-screen {
     position: fixed;
     inset: 0;
@@ -562,15 +520,8 @@ button {
     .card-label {
         letter-spacing: -.07em;
     }
-    .play-ring {
-        width: 31px;
-        height: 31px;
-        border-width: 2px;
-    }
-    .play-ring svg {
-        width: 12px;
-    }
 }
+/* 语言、语音和用户名设置控件。 */
 .language-control {
     display: flex;
     align-items: center;
@@ -619,19 +570,6 @@ button {
     outline: none;
     box-shadow: none;
 }
-.loading-screen {
-    width: 100vw;
-    height: 100dvh;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: #354f7e;
-    background: linear-gradient(135deg, #a8d5e3 0%, #b6dce6 42%, #d4dce1 100%);
-}
-.loading-title {
-    font-size: clamp(20px, 3vw, 32px);
-    font-weight: 800;
-}
 .local-font-loaded {
     font-family: "StoryLocalFont", "Noto Sans", "Yu Gothic", Meiryo, sans-serif;
 }
@@ -663,7 +601,7 @@ button, select {
    都可能在竖屏时拥有 >= 761px 的 CSS 视口。显示状态统一由 useOrientation 控制。 */
 
 /* Loading screen: title uses an independent Latin system font, separate from the selected story language font. */
-.loading_wrapper {
+.loading-wrapper {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -678,44 +616,44 @@ button, select {
     background-repeat: no-repeat;
     background-size: cover;
 }
-.loading_wrapper.loading-assets-ready {
+.loading-wrapper.loading-assets-ready {
     background-image: url("https://webcnstatic.yostar.net/ba_cn_web/prod/web/assets/loading_bg_pc.ba246778.png");
 }
-.loading_wrapper .avatar_img {
+.loading-wrapper .avatar-img {
     width: 8.3333333333em;
     height: 10.6666666667em;
 }
-.loading_wrapper .avatar_img .hide {
+.loading-wrapper .avatar-img .hide {
     position: absolute;
     opacity: 0;
 }
-.loading_wrapper .avatar_img img {
+.loading-wrapper .avatar-img img {
     width: 100%;
 }
-.loading_wrapper .progress_wrapper {
+.loading-wrapper .progress-wrapper {
     display: flex;
     flex-direction: column;
     align-items: center;
     margin-top: .4666666667em;
 }
-.loading_wrapper .progress_wrapper .title {
+.loading-wrapper .progress-wrapper .title {
     margin: 0;
     font-family: TVPS-Vain-Capital-2, sans-serif;
     color: #1289f9;
     font-size: 1.2em;
     font-weight: 400;
 }
-.loading_wrapper .progress_wrapper .connecting-independent-font {
+.loading-wrapper .progress-wrapper .connecting-independent-font {
     font-family: TVPS-Vain-Capital-2, sans-serif;
     font-kerning: normal;
 }
-.loading_wrapper .progress_wrapper .percent {
+.loading-wrapper .progress-wrapper .percent {
     margin-top: .3666666667em;
     font-size: .8666666667em;
     font-family: TVPS-Vain-Capital-2, sans-serif;
     color: #1289f9;
 }
-.loading_wrapper .progress_wrapper .loading_status {
+.loading-wrapper .progress-wrapper .loading-status {
     min-height: 1.4em;
     max-width: min(82vw, 34em);
     margin-top: .35em;
@@ -725,7 +663,7 @@ button, select {
     text-align: center;
     overflow-wrap: anywhere;
 }
-.loading_wrapper .loading_error {
+.loading-wrapper .loading-error {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -738,7 +676,7 @@ button, select {
     text-align: center;
     overflow-wrap: anywhere;
 }
-.loading_wrapper .loading_error button {
+.loading-wrapper .loading-error button {
     border: 0;
     border-radius: 999px;
     padding: .55em 1.2em;
@@ -747,7 +685,7 @@ button, select {
     font: inherit;
     cursor: pointer;
 }
-.loading_wrapper .loading_progress_track {
+.loading-wrapper .loading-progress-track {
     width: 10em;
     height: .16em;
     margin-top: .55em;
@@ -755,19 +693,19 @@ button, select {
     background: rgba(18, 137, 249, .2);
     border-radius: 999px;
 }
-.loading_wrapper .loading_progress_fill {
+.loading-wrapper .loading-progress-fill {
     height: 100%;
     background: #1289f9;
     border-radius: inherit;
     transition: width .12s linear;
 }
 @media screen and (max-width:1300px) and (min-width:828px) {
-    .loading_wrapper {
+    .loading-wrapper {
         font-size: 20.3125px;
     }
 }
 @media screen and (max-width:828px) {
-    .loading_wrapper {
+    .loading-wrapper {
         width: 100vw;
         height: 100vh;
         height: 100dvh;
@@ -777,24 +715,24 @@ button, select {
         background-repeat: no-repeat;
         background-size: cover;
     }
-    .loading_wrapper.loading-assets-ready {
+    .loading-wrapper.loading-assets-ready {
         background-image: url("https://webcnstatic.yostar.net/ba_cn_web/prod/web/assets/loading_bg_sp.07a2330c.png");
     }
-    .loading_wrapper .avatar_img {
+    .loading-wrapper .avatar-img {
         width: 8em;
         height: 10.24em;
     }
-    .loading_wrapper .progress_wrapper {
+    .loading-wrapper .progress-wrapper {
         margin-top: .384em;
     }
-   .loading_wrapper .progress_wrapper .title {
+   .loading-wrapper .progress-wrapper .title {
         font-size: 1.152em;
     }
-    .loading_wrapper .progress_wrapper .percent {
+    .loading-wrapper .progress-wrapper .percent {
         margin-top: .288em;
         font-size: .864em;
     }
-    .loading_wrapper .loading_progress_track {
+    .loading-wrapper .loading-progress-track {
         width: 9em;
         margin-top: .5em;
     }
@@ -809,6 +747,7 @@ html:has(.ba-story-player-page), body:has(.ba-story-player-page) {
     overflow: hidden!important;
     background: #000!important;
 }
+/* 剧情播放器的全屏布局与视口。 */
 .ba-story-player-page {
     position: fixed!important;
     inset: 0!important;
@@ -883,7 +822,7 @@ html:has(.ba-story-player-page), body:has(.ba-story-player-page) {
 }
 
 /* Archive replay page */
-@keyframes archivePanelEnter {
+@keyframes archive-panel-enter {
     0% {
         opacity: 0;
         transform: translate3d(0, 22px, 0);
@@ -901,8 +840,9 @@ html:has(.ba-story-player-page), body:has(.ba-story-player-page) {
     visibility: hidden;
     pointer-events: none;
 }
+/* 回看分类卡片。 */
 .archive-panel {
-    animation: archivePanelEnter .44s cubic-bezier(.22, .75, .25, 1) both;
+    animation: archive-panel-enter .44s cubic-bezier(.22, .75, .25, 1) both;
     will-change: transform, opacity;
     position: absolute;
     z-index: 5;
@@ -1011,6 +951,7 @@ html:has(.ba-story-player-page), body:has(.ba-story-player-page) {
 }
 
 /* 目标页资源加载时将入场动画暂停在首帧，解除 scene-preloading 后再随黑幕淡出播放。 */
+/* 场景预加载期间的交互冻结。 */
 .screen.scene-preloading, .screen.scene-preloading *, .screen.scene-preloading *::before, .screen.scene-preloading *::after {
     animation-play-state: paused !important;
 }
@@ -1053,6 +994,7 @@ html:has(.ba-story-player-page), body:has(.ba-story-player-page) {
 
 /* ======== Blue Archive-style top resource bar ======== */
 /* 1272px 参考宽度下，三组资源图标锚点约为 x=480 / 676 / 898；固定槽位可避免数值长度变化造成跳动。 */
+/* 顶部资源数值、图标和操作按钮。 */
 .topbar-resources {
     display: grid;
     flex: 0 1 auto;

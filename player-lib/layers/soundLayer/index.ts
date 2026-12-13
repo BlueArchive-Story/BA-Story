@@ -4,7 +4,6 @@ import { Howl, Howler } from "howler";
 import { watch } from "vue";
 import { useUiState } from "@/stores/state";
 import { PlayAudio } from "@/types/events";
-import { BGMExcelTableItem } from "@/types/excels";
 
 const audioMap = new Map<string, Howl>();
 /**
@@ -39,6 +38,7 @@ export function soundDispose() {
 export function soundInit() {
   let bgm: Howl | undefined = undefined;
   let sfx: Howl | undefined = undefined;
+  let sfxSoundVolume = 1;
   let voice: Howl | undefined = undefined;
   let emotionSound: Howl | undefined = undefined;
   const UiState = useUiState();
@@ -67,7 +67,7 @@ export function soundInit() {
         bgm.volume(channelVolume("bgmVolume"));
       }
       if (sfx) {
-        sfx.volume(channelVolume("sfxVolume") * Math.max(0, Math.min(1, playAudioInfo.soundVolume ?? 1)));
+        sfx.volume(channelVolume("sfxVolume") * sfxSoundVolume);
       }
       if (voice) {
         voice.volume(channelVolume("voiceVolume"));
@@ -171,8 +171,9 @@ export function soundInit() {
       if (sfx) {
         sfx.stop();
       }
+      sfxSoundVolume = Math.max(0, Math.min(1, playAudioInfo.soundVolume ?? 1));
       sfx = getAudio(playAudioInfo.soundUrl);
-      sfx.volume(channelVolume("sfxVolume"));
+      sfx.volume(channelVolume("sfxVolume") * sfxSoundVolume);
       sfx.once("end", () => {
         eventBus.emit("playSFXDone", playAudioInfo.soundUrl || "");
       });
@@ -237,6 +238,7 @@ export function soundInit() {
     }
     bgm = undefined;
     sfx = undefined;
+    sfxSoundVolume = 1;
     voice = undefined;
     emotionSound = undefined;
   });

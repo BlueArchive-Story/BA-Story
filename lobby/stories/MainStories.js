@@ -1542,7 +1542,6 @@ export function getSeries2SpecialOperationChapter1Episodes(language = "cn") {
     return SERIES2_SPECIAL_OPERATION_CHAPTER_1_EPISODE_GROUPS.map((group, index) => {
         const listTitleRecord = SERIES2_SPECIAL_OPERATION_CHAPTER_1_EPISODE_LIST_TITLE_TEXTS.find((record) => record.Key === group.listTitleKey);
         if (!listTitleRecord || !Array.isArray(group.groupIds) || !group.groupIds.length || !Array.isArray(group.segments) || !group.segments.length) throw new Error(`Invalid Series 2 EX Chapter 1 episode at index ${index}.`);
-        const firstSegmentConfig = group.segments[0];
         const segments = group.groupIds.map((groupId, segmentIndex) => {
             const segmentConfig = group.segments[segmentIndex] || null;
             const titleRecord = segmentConfig ? SERIES2_SPECIAL_OPERATION_CHAPTER_1_EPISODE_TITLE_TEXTS.find((record) => record.Key === segmentConfig.titleKey) : null;
@@ -1581,7 +1580,6 @@ export function getSeries2SpecialOperationChapter2Episodes(language = "cn") {
     return SERIES2_SPECIAL_OPERATION_CHAPTER_2_EPISODE_GROUPS.map((group, index) => {
         const listTitleRecord = SERIES2_SPECIAL_OPERATION_CHAPTER_2_EPISODE_LIST_TITLE_TEXTS.find((record) => record.Key === group.listTitleKey);
         if (!listTitleRecord || !Array.isArray(group.groupIds) || !group.groupIds.length || !Array.isArray(group.segments) || !group.segments.length) throw new Error(`Invalid Series 2 EX Chapter 2 episode at index ${index}.`);
-        const firstSegmentConfig = group.segments[0];
         const segments = group.groupIds.map((groupId, segmentIndex) => {
             const segmentConfig = group.segments[segmentIndex] || null;
             const titleRecord = segmentConfig ? SERIES2_SPECIAL_OPERATION_CHAPTER_2_EPISODE_TITLE_TEXTS.find((record) => record.Key === segmentConfig.titleKey) : null;
@@ -1620,7 +1618,6 @@ export function getSeries2SpecialOperationChapter3Episodes(language = "cn") {
     return SERIES2_SPECIAL_OPERATION_CHAPTER_3_EPISODE_GROUPS.map((group, index) => {
         const listTitleRecord = SERIES2_SPECIAL_OPERATION_CHAPTER_3_EPISODE_LIST_TITLE_TEXTS.find((record) => record.Key === group.listTitleKey);
         if (!listTitleRecord || !Array.isArray(group.groupIds) || !group.groupIds.length || !Array.isArray(group.segments) || !group.segments.length) throw new Error(`Invalid Series 2 EX Chapter 3 episode at index ${index}.`);
-        const firstSegmentConfig = group.segments[0];
         const segments = group.groupIds.map((groupId, segmentIndex) => {
             const segmentConfig = group.segments[segmentIndex] || null;
             const titleRecord = segmentConfig ? SERIES2_SPECIAL_OPERATION_CHAPTER_3_EPISODE_TITLE_TEXTS.find((record) => record.Key === segmentConfig.titleKey) : null;

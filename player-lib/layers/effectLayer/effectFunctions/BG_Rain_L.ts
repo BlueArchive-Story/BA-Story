@@ -11,7 +11,7 @@ import {
   upgradeConfig,
 } from "@pixi/particle-emitter";
 
-const handler: BGEffectHandlerFunction<"BG_Rain_L"> = async function (
+const handler: BGEffectHandlerFunction = async function (
   resources,
   setting,
   options

@@ -1,10 +1,12 @@
-$main-color: #3f88f2;
-$text-layer-z-index: 50;
-$ui-layer-z-index: 20;
-$right-top-menu-z-index: 120;
-$ba-story-log-z-index: 140;
-$ba-story-summary-z-index: 140;
-$ba-player-setting-z-index: 140;
+// 播放器主题变量与背景过渡层样式。
+// 变量供播放器 SCSS 组件共享；背景规则负责剧情切换遮罩。
+$main-color: #3f88f2; // 播放器主色，用于按钮和交互状态。
+$text-layer-z-index: 50; // 剧情文本层的堆叠层级。
+$ui-layer-z-index: 20; // 播放器基础 UI 层的堆叠层级。
+$right-top-menu-z-index: 120; // 右上角菜单的堆叠层级。
+$ba-story-log-z-index: 140; // 剧情记录面板的堆叠层级。
+$ba-story-summary-z-index: 140; // 剧情摘要面板的堆叠层级。
+$ba-player-setting-z-index: 140; // 播放器设置面板的堆叠层级。
 
 #player__background {
   position: relative;

@@ -9,18 +9,6 @@ export function getEmitterType(config: EmitterConfigV3, type: string) {
     return i.type === type;
   })!;
 }
-function download(b64: string) {
-  const a = document.createElement("a");
-  a.href = b64;
-  a.download = "result.png"; //设定下载名称
-  const evt = new MouseEvent("click", {
-    bubbles: true,
-    cancelable: true,
-    view: window
-  });
-  a.dispatchEvent(evt);
-}
-
 /**
  * 根据给定的信息, 加载spriteSheet
  * @param img spriteSheet原图片Sprite
@@ -98,7 +86,6 @@ export function sprite2TransParent(img: Sprite) {
   }
   ctx.putImageData(pixel, 0, 0);
   const dataUrl = ctx.canvas.toDataURL("image/png");
-  // download(dataUrl)
   const newSprite = Sprite.from(dataUrl);
   return newSprite;
 }

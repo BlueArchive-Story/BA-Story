@@ -56,7 +56,7 @@ const EffectPlayerMap: IEffectPlayerMap = {
 
 export const CharacterLayerInstance: CharacterLayer = {
   init() {
-    const { app, currentCharacterMap } = usePlayerStore();
+    const { app } = usePlayerStore();
     // 将stage的sort设置为true,此时sprite将按照zIndex属性进行显示的排序,而是不按照children array的顺序
     app.stage.sortableChildren = true;
     document.addEventListener("resize", this.onWindowResize);
@@ -122,7 +122,7 @@ export const CharacterLayerInstance: CharacterLayer = {
         if (!spineData) {
           return false;
         }
-        this.createSpineFromSpineData(item, spineData, item.spineUrl);
+        this.createSpineFromSpineData(item, spineData);
       }
       this.putCharacterOnStage(item);
     }
@@ -130,17 +130,9 @@ export const CharacterLayerInstance: CharacterLayer = {
   },
   createSpineFromSpineData(
     character: Character,
-    spineData: ISkeletonData,
-    alias: string
+    spineData: ISkeletonData
   ): Spine {
-    const isSpine42 = spineData.version?.startsWith("4.2");
-    // const instance = isSpine42
-    //   ? createSpineFromAlias(alias)
-    //   : new Spine(spineData);
     const instance = new Spine(spineData);
-    // if (isSpine42) {
-    //   console.warn("Spine v4.2 asset:",instance);
-    // }
     instance.sortableChildren = true;
     const id = character.CharacterName;
     const { currentCharacterMap } = usePlayerStore();
@@ -247,7 +239,6 @@ export const CharacterLayerInstance: CharacterLayer = {
     if (!this.beforeProcessShowCharacterAction(data.characters)) {
       return false;
     }
-    const { currentCharacterMap } = usePlayerStore();
     const mapList = this.buildCharacterEffectInstance(data);
     //将data没有但显示着的角色取消highlight
     characterMapListForeach(character => {
@@ -309,9 +300,6 @@ export const CharacterLayerInstance: CharacterLayer = {
     }
 
     // 表情
-    const animationExists = data.instance.skeleton.data.animations.some(
-      animation => animation.name === data.face
-    );
     if (hasAnimation(data.instance, data.face))
       data.instance.state.setAnimation(AnimationFaceTrack, data.face, true);
     data.instance.filters = [];

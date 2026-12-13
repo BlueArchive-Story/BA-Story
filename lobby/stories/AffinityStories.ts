@@ -1,4 +1,4 @@
-import { dataUrl, getResourcesUrl } from "../../shared/utils.ts";
+import { dataUrl } from "../../shared/utils.ts";
 import { getDataDBJson } from "../../shared/data/database";
 
 export type CostumeLanguage = "cn" | "en" | "kr" | "jp" | "tw" | "th";

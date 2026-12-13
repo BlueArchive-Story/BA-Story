@@ -1,5 +1,4 @@
 import { getResourcesUrl } from "../../shared/utils.ts";
-import { Assets } from "pixi.js";
 import { ref } from "vue";
 import { BGEffectImgTable } from "@/types/effectLayer";
 import {
@@ -12,17 +11,6 @@ import {
 } from "@/types/store";
 import { storyHandler } from "..";
 import { Spine } from "@esotericsoftware/spine-pixi-v7";
-
-// let characterNameTable = {
-//   '유우카 체육복ND': 3715128518,
-//   '???': 0,
-//   '린': 2690570743,
-//   '유우카': 4283125014,
-//   '하스미': 3571276574,
-//   '치나츠': 1867911819,
-//   '스즈미': 1034441153,
-//   '통신모모카': 3025942184
-// }
 
 const emotionResourcesTable = {
   Heart: ["Emoticon_Balloon_N.png", "Emoticon_Heart.png"],
@@ -157,12 +145,6 @@ let privateState: PrivateStates = {
 function createSpineFromAlias(alias: string) {
   const skelAlias = alias;
   const atlasAlias = alias.replace(/\.skel$/, ".atlas");
-  // console.warn("alias:", skelAlias, atlasAlias);
-  // console.warn(
-  //   "store:",
-  //   Assets.cache.get(skelAlias),
-  //   Assets.cache.get(atlasAlias)
-  // );
   const instance = Spine.from({
     skeleton: skelAlias,
     atlas: atlasAlias,

@@ -23,7 +23,7 @@ const CharacterFXPlayerInstance: CharacterFXPlayer = {
     if (!fn) {
       return Promise.reject("该effect不存在或未实现");
     }
-    const { fxImages, app } = usePlayerStore();
+    const { fxImages } = usePlayerStore();
     const fxImageSprites: Sprite[] = [];
     const currentFxImgs = fxImages(type);
     if (!currentFxImgs) {
@@ -99,8 +99,6 @@ function setPos(
     y: standardWidth * pos.y,
   };
   img.position = finalPos;
-
-  return pos;
 }
 
 /**
@@ -111,8 +109,7 @@ function setPos(
  */
 function timelinePromise(
   timeLine: gsap.core.Timeline,
-  destroyImgs: Sprite[],
-  callback?: () => any
+  destroyImgs: Sprite[]
 ) {
   return new Promise<void>((resolve, reject) => {
     timeLine

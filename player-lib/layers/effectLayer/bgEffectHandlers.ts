@@ -5,10 +5,10 @@ import {
   BGEffectHandlerOptions,
   CurrentBGEffect,
 } from "@/types/effectLayer";
-import { BGEffectExcelTableItem, BGEffectType } from "@/types/excels";
+import { BGEffectExcelTableItem } from "@/types/excels";
 
 const effectFunctionsRaw = import.meta.glob<{
-  default: BGEffectHandlerFunction<BGEffectType>;
+  default: BGEffectHandlerFunction;
 }>("./effectFunctions/*", { eager: true });
 
 function getEffectFunctions(functionName: string) {
@@ -75,7 +75,7 @@ export const bgEffectHandlerOptions: BGEffectHandlerOptions = {
 
 export const bgEffectHandlers: Record<
   string,
-  BGEffectHandlerFunction<BGEffectType>
+  BGEffectHandlerFunction
 > = {};
 
 const bgEffects = [

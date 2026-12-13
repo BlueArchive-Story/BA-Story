@@ -33,7 +33,7 @@ export function StoryCard({
       className={`story-card ${main ? "main-card" : ""} ${className} ${active ? "active" : ""} ${bouncing ? "card-bounce" : ""}`}
       style={{ "--card-background": `url("${getResourcesUrl("ui", background)}")` }}
       onClick={handleClick}
-      onAnimationEnd={(event) => { if (event.animationName.includes("Bounce") || event.animationName === "cardBounce") { setBouncing(false); onBounceComplete?.(); } }}
+      onAnimationEnd={(event) => { if (event.target === event.currentTarget && ["card-bounce", "main-card-bounce", "cardBounce", "mainCardBounce"].includes(event.animationName)) { setBouncing(false); onBounceComplete?.(); } }}
       type="button"
     >
       <img className="card-background" src={getResourcesUrl("ui", background)} alt="" loading={main ? "eager" : "lazy"} decoding={main ? undefined : "async"} draggable="false" />

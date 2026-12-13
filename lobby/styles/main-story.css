@@ -1,3 +1,4 @@
+/* 主线剧情：卷章卡片、章节轨道、最终章场景和章节详情面板。 */
 .main-story-frame {
     position: absolute;
     left: 0;
@@ -9,7 +10,7 @@
     isolation: isolate;
     background: #b8d8ed;
 }
-@keyframes mainStoryVolumesEnter {
+@keyframes main-story-volumes-enter {
     0% {
         opacity: 0;
         transform: translate3d(110px, 0, 0);
@@ -86,7 +87,7 @@
     overscroll-behavior-x: contain;
     scroll-behavior: auto;
     touch-action: pan-x pan-y;
-    animation: mainStoryVolumesEnter .72s cubic-bezier(.22,.8,.25,1) both;
+    animation: main-story-volumes-enter .72s cubic-bezier(.22,.8,.25,1) both;
 }
 .main-story-rail::-webkit-scrollbar {
     display: none;
@@ -568,7 +569,7 @@
     pointer-events: auto;
 }
 .main-story-normal-content.is-returning .main-story-rail {
-    animation: mainStoryVolumesEnter .72s cubic-bezier(.22,.8,.25,1) both;
+    animation: main-story-volumes-enter .72s cubic-bezier(.22,.8,.25,1) both;
 }
 .main-story-scene.is-final-story:not(.is-final-exiting) .main-story-grid-overlay,
 .main-story-scene.is-final-story:not(.is-final-exiting) .main-story-light-overlay {
@@ -660,9 +661,9 @@
     animation: none;
 }
 .main-story-final-volume.is-visible .main-story-volume-card {
-    animation: mainStoryFinalVolumeRise .72s cubic-bezier(.2,.82,.24,1) both;
+    animation: main-story-final-volume-rise .72s cubic-bezier(.2,.82,.24,1) both;
 }
-@keyframes mainStoryFinalVolumeRise {
+@keyframes main-story-final-volume-rise {
     from {
         opacity: 0;
         transform: translate3d(-50%, 45vh, 0);

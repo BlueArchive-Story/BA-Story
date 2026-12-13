@@ -91,39 +91,6 @@ eventBus.on("dispose", () => {
     ?.removeEventListener("wheel", wheelEvent as any);
 });
 
-function getLastDataFromIndex(index: number) {
-  const allStory = usePlayerStore().allStoryUnit;
-  const recentStory = allStory.slice(0, index + 1).reverse();
-  const lastCharacterIdx = recentStory.findIndex(currentStoryUnit => {
-    return currentStoryUnit.characters?.length;
-  });
-  const lastCharacter = recentStory[lastCharacterIdx];
-  const characters = lastCharacter?.characters || [];
-  if (lastCharacter) {
-    // 拼装人物层展示情况
-    recentStory.slice(lastCharacterIdx + 1).some(story => {
-      if (story.characters?.length) {
-        const filterSamePosition = story.characters.filter(character => {
-          return !characters.find(j => j.position === character.position);
-        });
-        filterSamePosition.forEach(character => {
-          character.highlight = false;
-          character.effects = [];
-        });
-        characters.push(...filterSamePosition);
-      }
-      return story.hide === "all";
-    });
-  }
-  const lastBg = recentStory.find(currentStoryUnit => {
-    return currentStoryUnit.bg;
-  });
-  const lastBgm = recentStory.find(currentStoryUnit => {
-    return currentStoryUnit.audio?.bgm;
-  });
-  return { lastBg, lastBgm, lastCharacter };
-}
-
 export const changeStoryIndex = (index?: number | string) => {
   if (
     !["string", "number"].includes(typeof index) ||

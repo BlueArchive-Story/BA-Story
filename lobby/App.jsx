@@ -878,19 +878,19 @@ export function App({ active = true } = {}) {
 
   if (!resourcesReady || !loadingComplete) {
     return (
-      <main className={`loading_wrapper ${loadingVisualsReady ? "loading-assets-ready" : ""}`} aria-live="polite" aria-busy="true">
-        {loadingVisualsReady && <div className="avatar_img" ref={loadingAvatarRef} aria-hidden="true">
+      <main className={`loading-wrapper ${loadingVisualsReady ? "loading-assets-ready" : ""}`} aria-live="polite" aria-busy="true">
+        {loadingVisualsReady && <div className="avatar-img" ref={loadingAvatarRef} aria-hidden="true">
           <img src={LOADING_AVATAR_URLS[loadingAvatarIndex]} alt="" />
           <div className="hide">
             {LOADING_AVATAR_URLS.map((src, index) => <img key={index} src={src} alt="" />)}
           </div>
         </div>}
-        <div className="progress_wrapper">
+        <div className="progress-wrapper">
           <h1 className="title connecting-independent-font"> connecting... </h1>
-          <div className="loading_status" aria-live="polite">{dataDBLoadingText}</div>
+          <div className="loading-status" aria-live="polite">{dataDBLoadingText}</div>
           <div className="percent">{Math.floor(loadingProgress > 100 ? 100 : loadingProgress)}%</div>
-          <div className="loading_progress_track" role="progressbar" aria-label="Loading progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.floor(loadingProgress)}><div className="loading_progress_fill" style={{ width: `${Math.min(100, Math.max(0, loadingProgress))}%` }} /></div>
-          {dataDBError && <div className="loading_error" role="alert"><span>{dataDBError}</span><button type="button" onClick={() => setDataDBRetryKey(value => value + 1)}>Retry database</button></div>}
+          <div className="loading-progress-track" role="progressbar" aria-label="Loading progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.floor(loadingProgress)}><div className="loading-progress-fill" style={{ width: `${Math.min(100, Math.max(0, loadingProgress))}%` }} /></div>
+          {dataDBError && <div className="loading-error" role="alert"><span>{dataDBError}</span><button type="button" onClick={() => setDataDBRetryKey(value => value + 1)}>Retry database</button></div>}
         </div>
       </main>
     );

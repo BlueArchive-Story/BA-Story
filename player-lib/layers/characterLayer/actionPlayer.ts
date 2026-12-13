@@ -13,7 +13,6 @@ import { calcCharacterYAndScale, getStageSize } from "./index";
 import { hasAnimation } from "../../../shared/utils.ts";
 
 const AnimationIdleTrack = 0; // 光环动画track index
-const AnimationFaceTrack = 1; // 差分切换
 
 const CharacterEffectPlayerInstance: CharacterEffectPlayer = {
   init() {

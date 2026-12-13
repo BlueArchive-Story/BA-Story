@@ -4,7 +4,7 @@ import { BGEffectExcelTableItem, BGEffectType } from "./excels";
 /**
  * BGEffect处理函数
  */
-export type BGEffectHandlerFunction<type extends BGEffectType> = (
+export type BGEffectHandlerFunction = (
   resources: Sprite[],
   setting: BGEffectExcelTableItem,
   options: BGEffectHandlerOptions[keyof BGEffectHandlerOptions]
@@ -57,7 +57,7 @@ export interface BGEffectHandlerOptions {
  * 类型与处理函数的对应
  */
 export type BGEffectHandlers = {
-  [key in BGEffectType]: BGEffectHandlerFunction<key>;
+  [key in BGEffectType]: BGEffectHandlerFunction;
 };
 
 export type BGEffectImgTable = Record<BGEffectType, string[]>;

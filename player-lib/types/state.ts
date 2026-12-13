@@ -1,4 +1,4 @@
-import { ComputedRef, Ref } from "vue";
+import { Ref } from "vue";
 
 type Volume = {
   masterVolume: number; // 总音量
@@ -21,10 +21,6 @@ type RawUiState = {
 
 type ToRefState<T> = {
   [key in keyof T]: Ref<T[key]>;
-}
-
-type ToComputedRefRefState<T> = {
-  [key in keyof T]: ComputedRef<T[key]>;
 }
 
 export type UiState = ToRefState<RawUiState>
