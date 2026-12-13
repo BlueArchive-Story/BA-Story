@@ -32,11 +32,6 @@ button {
     background-color: #0b1320;
 }
 .topbar {
-    --topbar-corner-height: 130%;
-    /* 白色延伸高度：PNG 底部 2/120 行透明，默认按可见高度 118/120 计算；可在此手动调整。 */
-    --topbar-extension-height: 98.333%;
-    /* 白色层向左覆盖角落图右边缘的距离；可按描边宽度微调。 */
-    --topbar-extension-overlap: 1px;
     position: absolute;
     z-index: 20;
     left: 0;
@@ -51,38 +46,53 @@ button {
     gap: clamp(6px, 1vw, 16px);
     box-sizing: border-box;
     color: #39475b;
-    background: #FDFDFD;
+    background: transparent;
     border: 0;
     box-shadow: none;
+    --topbar-resources-x: 65px;
+    --topbar-resources-y: 0px;
+    --topbar-stamina-x: 0px;
+    --topbar-stamina-y: 0px;
+    --topbar-gold-x: 0px;
+    --topbar-gold-y: 0px;
+    --topbar-diamond-x: 0px;
+    --topbar-diamond-y: 0px;
+    --topbar-actions-x: -8px;
+    --topbar-actions-y: 0px;
+    --topbar-settings-x: 0px;
+    --topbar-settings-y: 0px;
+    --topbar-home-x: -6px;
+    --topbar-home-y: 0px;
+    --topbar-resource-divider-x: -8px;
+    --topbar-resource-divider-y: 0px;
+    --topbar-resource-divider-size: clamp(16px, 1.55vw, 21px);
+    --topbar-settings-divider-x: -3px;
+    --topbar-settings-divider-y: 0px;
+    --topbar-settings-divider-size: clamp(16px, 1.55vw, 21px);
+    --topbar-home-divider-x: -3px;
+    --topbar-home-divider-y: 0px;
+    --topbar-home-divider-size: clamp(16px, 1.55vw, 21px);
 }
 .topbar-background {
     position: absolute;
     z-index: 1;
     inset: 0;
-    display: flex;
-    align-items: flex-start;
+    display: block;
     overflow: hidden;
     background: transparent;
     pointer-events: none;
 }
-.topbar-corner {
-    position: relative;
+.topbar-generated-background {
+    position: absolute;
     z-index: 0;
+    top: 0;
+    left: 50%;
     display: block;
-    flex: 0 0 auto;
-    width: auto;
-    height: var(--topbar-corner-height);
+    width: min(800px, 100vw);
+    height: 100%;
     max-width: none;
-    object-fit: contain;
-}
-.topbar-background-extension {
-    position: relative;
-    z-index: 1;
-    flex: 1 1 auto;
-    min-width: 0;
-    height: var(--topbar-extension-height);
-    margin-left: calc(0px - var(--topbar-extension-overlap));
-    background: #FDFDFD;
+    max-height: 100%;
+    transform: translateX(-50%);
 }
 .topbar > :not(.topbar-background) {
     position: relative;
@@ -115,8 +125,6 @@ button {
     inset: 0;
 }
 
-/* ======== 蔚蓝档案风 非线性出入场动效 ======== */
-/* 使用三次贝塞尔非线性弹簧曲线与错峰 Stagger 编排 */
 .screen.scene-entering .topbar {
     animation: enterTopbar 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
@@ -1055,6 +1063,7 @@ html:has(.ba-story-player-page), body:has(.ba-story-player-page) {
     height: 100%;
     gap: 0;
     white-space: nowrap;
+    transform: translate(var(--topbar-resources-x), var(--topbar-resources-y));
 }
 .topbar-resource-group {
     position: relative;
@@ -1066,7 +1075,16 @@ html:has(.ba-story-player-page), body:has(.ba-story-player-page) {
     gap: clamp(7px, .85vw, 11px);
     min-width: 0;
 }
-/* 金币/青辉石前的淡灰斜杠使用相同定位偏移，不参与布局宽度计算。 */
+.topbar-resource-group:nth-child(1) {
+    transform: translate(var(--topbar-stamina-x), var(--topbar-stamina-y));
+}
+.topbar-resource-group:nth-child(2) {
+    transform: translate(var(--topbar-gold-x), var(--topbar-gold-y));
+}
+.topbar-resource-group:nth-child(3) {
+    transform: translate(var(--topbar-diamond-x), var(--topbar-diamond-y));
+}
+/* 信用点/青辉石前的淡灰斜杠使用相同定位偏移，不参与布局宽度计算。 */
 .topbar-resource-group:not(:first-child)::before {
     content: "/";
     position: absolute;
@@ -1074,11 +1092,11 @@ html:has(.ba-story-player-page), body:has(.ba-story-player-page) {
     top: 50%;
     width: 8px;
     color: rgba(91, 105, 122, .38);
-    font-size: clamp(16px, 1.55vw, 21px);
+    font-size: var(--topbar-resource-divider-size);
     font-weight: 300;
     line-height: 1;
     text-align: center;
-    transform: translateY(-52%);
+    transform: translate(var(--topbar-resource-divider-x), calc(-52% + var(--topbar-resource-divider-y)));
     pointer-events: none;
 }
 .topbar-resource-icon {
@@ -1102,6 +1120,7 @@ html:has(.ba-story-player-page), body:has(.ba-story-player-page) {
     justify-content: flex-end;
     gap: clamp(20px, 3.85vw, 49px);
     height: 100%;
+    transform: translate(var(--topbar-actions-x), var(--topbar-actions-y));
 }
 .topbar-settings-control {
     position: relative;
@@ -1109,6 +1128,10 @@ html:has(.ba-story-player-page), body:has(.ba-story-player-page) {
     align-items: center;
     justify-content: center;
     height: 100%;
+    transform: translate(var(--topbar-settings-x), var(--topbar-settings-y));
+}
+.topbar-actions > .topbar-action-button {
+    transform: translate(var(--topbar-home-x), var(--topbar-home-y));
 }
 .topbar-settings-control::before,
 .topbar-actions > .topbar-action-button::before {
@@ -1118,12 +1141,18 @@ html:has(.ba-story-player-page), body:has(.ba-story-player-page) {
     top: 50%;
     width: 8px;
     color: rgba(91, 105, 122, .38);
-    font-size: clamp(16px, 1.55vw, 21px);
     font-weight: 300;
     line-height: 1;
     text-align: center;
-    transform: translateY(-52%);
     pointer-events: none;
+}
+.topbar-settings-control::before {
+    font-size: var(--topbar-settings-divider-size);
+    transform: translate(var(--topbar-settings-divider-x), calc(-52% + var(--topbar-settings-divider-y)));
+}
+.topbar-actions > .topbar-action-button::before {
+    font-size: var(--topbar-home-divider-size);
+    transform: translate(var(--topbar-home-divider-x), calc(-52% + var(--topbar-home-divider-y)));
 }
 .topbar-action-button {
     position: relative;

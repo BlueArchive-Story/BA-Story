@@ -7,6 +7,38 @@ export function Header({ t, language, setLanguage, voiceLanguage, setVoiceLangua
   const resourceData = useSyncExternalStore(subscribeResourceData, getResourceData, getResourceData);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const settingsRef = useRef(null);
+  const topbarBackgroundRef = useRef(null);
+  useEffect(() => {
+    const canvas = topbarBackgroundRef.current;
+    if (!canvas) return undefined;
+    const image = new Image();
+    image.onload = () => {
+      const sourceWidth = image.naturalWidth;
+      const sourceHeight = image.naturalHeight;
+      if (sourceWidth < 3 || sourceHeight < 1) return;
+      const rightCap = Math.min(23, sourceWidth - 2);
+      const startX = Math.min(286, sourceWidth - rightCap - 1);
+      const capX = sourceWidth - rightCap;
+      const outputWidth = Math.max(1800, startX + rightCap + 1);
+      const stretchSourceWidth = capX - startX;
+      const stretchOutputWidth = outputWidth - startX - rightCap;
+      canvas.width = outputWidth;
+      canvas.height = sourceHeight;
+      const context = canvas.getContext("2d");
+      if (!context) return;
+      context.clearRect(0, 0, outputWidth, sourceHeight);
+      context.imageSmoothingEnabled = true;
+      context.imageSmoothingQuality = "high";
+      context.drawImage(image, 0, 0, startX, sourceHeight, 0, 0, startX, sourceHeight);
+      context.drawImage(image, startX, 0, stretchSourceWidth, sourceHeight, startX, 0, stretchOutputWidth, sourceHeight);
+      context.drawImage(image, capX, 0, rightCap, sourceHeight, outputWidth - rightCap, 0, rightCap, sourceHeight);
+    };
+    image.src = getPublicAssetUrl("Common_Top_Menu_Bg.png");
+    return () => {
+      image.onload = null;
+      image.onerror = null;
+    };
+  }, []);
   useEffect(() => {
     if (!settingsOpen) return undefined;
     const closeOnOutside = (event) => { if (!settingsRef.current?.contains(event.target)) setSettingsOpen(false); };
@@ -21,8 +53,7 @@ export function Header({ t, language, setLanguage, voiceLanguage, setVoiceLangua
   return (
     <header className="topbar">
       <div className="topbar-background" aria-hidden="true">
-        <img className="topbar-corner" src={getPublicAssetUrl("Common_Top_Menu_Bg.png")} alt="" draggable="false" />
-        <div className="topbar-background-extension" />
+        <canvas ref={topbarBackgroundRef} className="topbar-generated-background" />
       </div>
       <div className="page-title">{t.pageTitle}</div>
       <div className="topbar-resources" aria-label="资源">
