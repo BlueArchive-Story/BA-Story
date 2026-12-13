@@ -335,6 +335,7 @@ function getI18n(key: string) {
     <BaSelector
       id="ba-story-selector"
       :selection="selectOptions"
+      :language="props.language"
       @select="handleBaSelector"
       v-if="selectOptions.length !== 0"
     />
@@ -436,6 +437,10 @@ function getI18n(key: string) {
   }
 
   .baui-button-group {
+    /* 右上角「自动 / 菜单」按钮尺寸：可直接修改下面两个值进行微调。 */
+    --top-action-button-width: 5.2em;
+    --top-action-button-height: 2em;
+
     display: flex;
     flex-direction: row;
     justify-content: right;
@@ -447,11 +452,11 @@ function getI18n(key: string) {
       }
     }
 
-    /* 右上角「自动 / 菜单」改为加宽的 2:1 横向矩形 */
+    /* 两个按钮共用尺寸变量：宽度越大越长，高度越小越扁。 */
     :deep(.ba-button-auto),
     :deep(.ba-button-menu) {
-      width: 5.2em;
-      height: 2.6em;
+      width: var(--top-action-button-width);
+      height: var(--top-action-button-height);
       min-width: 0;
       box-sizing: border-box;
       padding: 0;

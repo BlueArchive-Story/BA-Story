@@ -51,6 +51,12 @@ const selectedAutoWait = ref<WaitOption>(
     ? (autoWaitTime.value as Exclude<WaitOption, "custom">)
     : "custom"
 );
+const autoSelectWaitTime = ref(normalizeAutoWaitTime(state.playing.value.autoSelectWaitTime));
+const selectedAutoSelectWait = ref<WaitOption>(
+  waitOptions.includes(autoSelectWaitTime.value as Exclude<WaitOption, "custom">)
+    ? (autoSelectWaitTime.value as Exclude<WaitOption, "custom">)
+    : "custom"
+);
 const speedCustomTips = computed(() => getUiI18n("playing-custom-setting-millisecond", language.value).split("\n"));
 const waitCustomTips = computed(() => getUiI18n("playing-wait-custom-millisecond", language.value).split("\n"));
 
@@ -72,6 +78,20 @@ watch(
   () => autoWaitTime.value,
   value => {
     state.playing.value.autoWaitTime = normalizeAutoWaitTime(value);
+  }
+);
+
+watch(
+  () => selectedAutoSelectWait.value,
+  value => {
+    if (value !== "custom") autoSelectWaitTime.value = value;
+  }
+);
+
+watch(
+  () => autoSelectWaitTime.value,
+  value => {
+    state.playing.value.autoSelectWaitTime = normalizeAutoWaitTime(value);
   }
 );
 
@@ -122,6 +142,22 @@ watch(
     <div v-if="selectedAutoWait === 'custom'" class="custom-row">
       <span>{{ waitCustomTips[0] || "" }}</span>
       <ElInputNumber v-model="autoWaitTime" class="custom-input" :max="60000" :min="100" :step="100" size="small" />
+      <span>{{ waitCustomTips[1] || "" }}</span>
+    </div>
+    <div class="divider" />
+    <div class="title">{{ getUiI18n("playing-auto-select-title", language) }}</div>
+    <div class="divider" />
+    <p class="desc">{{ getUiI18n("playing-auto-select-desc", language) }}</p>
+    <ElRadioGroup v-model="selectedAutoSelectWait" class="options">
+      <ElRadio :value="1000">{{ getUiI18n("playing-wait-fast", language) }}</ElRadio>
+      <ElRadio :value="1500">{{ getUiI18n("playing-wait-normal", language) }}</ElRadio>
+      <ElRadio :value="2500">{{ getUiI18n("playing-wait-slow", language) }}</ElRadio>
+      <ElRadio :value="3500">{{ getUiI18n("playing-wait-slowest", language) }}</ElRadio>
+      <ElRadio value="custom">{{ getUiI18n("playing-wait-custom-setting", language) }}</ElRadio>
+    </ElRadioGroup>
+    <div v-if="selectedAutoSelectWait === 'custom'" class="custom-row">
+      <span>{{ waitCustomTips[0] || "" }}</span>
+      <ElInputNumber v-model="autoSelectWaitTime" class="custom-input" :max="60000" :min="100" :step="100" size="small" />
       <span>{{ waitCustomTips[1] || "" }}</span>
     </div>
   </div>

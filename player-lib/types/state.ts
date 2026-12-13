@@ -10,6 +10,7 @@ type Volume = {
 type PlayerSetting = {
   typingSpeed: number;
   autoWaitTime: number;
+  autoSelectWaitTime: number;
 }
 
 type RawUiState = {

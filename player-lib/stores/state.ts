@@ -20,6 +20,7 @@ const UiState: UiState = {
   playing: ref({
     typingSpeed: savePlayingSetting.typingSpeed || 40,
     autoWaitTime: savePlayingSetting.autoWaitTime ?? 1500,
+    autoSelectWaitTime: savePlayingSetting.autoSelectWaitTime ?? savePlayingSetting.autoWaitTime ?? 1500,
   }),
 };
 
@@ -36,6 +37,7 @@ export function disposeUiState() {
   UiState.playing.value = {
     typingSpeed: savePlayingSetting.typingSpeed || 40,
     autoWaitTime: savePlayingSetting.autoWaitTime ?? 1500,
+    autoSelectWaitTime: savePlayingSetting.autoSelectWaitTime ?? savePlayingSetting.autoWaitTime ?? 1500,
   };
   UiState.volume.value = {
     masterVolume: saveVolume.masterVolume ?? 1,

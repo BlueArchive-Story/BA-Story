@@ -1,15 +1,17 @@
 <script lang="ts" setup>
 import { deepCopyObject } from "../../../../shared/utils.ts";
-import { computed, ref, Ref, watch, onBeforeUnmount } from "vue";
+import { computed, ref, Ref, watch, onMounted, onBeforeUnmount } from "vue";
 import { useUiState } from "@/stores/state";
 import { Text } from "@/types/common";
 import { ShowOption } from "@/types/events";
+import { Language } from "@/types/store";
 import { useElementSize } from "@vueuse/core";
 
 // 选项
 // const selection = ref<ShowOption[]>([]);
-const props = withDefaults(defineProps<{ selection: ShowOption[] }>(), {
+const props = withDefaults(defineProps<{ selection: ShowOption[]; language?: Language }>(), {
   selection: () => [],
+  language: "Cn",
 });
 const emit = defineEmits<{
   (ev: "select", value: number): void;
@@ -39,7 +41,7 @@ function clearAutoSelectTimer() {
 
 function getAutoSectorPath(progress: number) {
   if (progress <= 0) return "";
-  const radius = 10;
+  const radius = 9.3;
   const center = 12;
   const angle = Math.min(progress, 0.999999) * Math.PI * 2 - Math.PI / 2;
   const x = center + radius * Math.cos(angle);
@@ -49,6 +51,64 @@ function getAutoSectorPath(progress: number) {
 }
 
 const autoSectorPath = computed(() => getAutoSectorPath(autoProgress.value));
+const autoBadgeLabel = computed(() => props.language === "Cn" ? "自动" : props.language === "Tw" ? "自動" : "Auto");
+const publicAssetBase = import.meta.env.BASE_URL;
+
+// 自动选择背景使用横向分段拉伸：左右两端保留原始像素，只拉伸中间区域。
+const autoBackgroundWidth = 220;
+const autoBackgroundStretchStart = 22;
+const autoBackgroundRightCap = 39;
+const autoBackgroundImageUrl = `${publicAssetBase}assets/Common_AutoBg.png`;
+const autoBackgroundSrc = ref("");
+
+onMounted(() => {
+  const sourceImage = new Image();
+
+  sourceImage.onload = () => {
+    const sourceWidth = sourceImage.naturalWidth;
+    const sourceHeight = sourceImage.naturalHeight;
+    const leftWidth = Math.min(autoBackgroundStretchStart, Math.max(0, sourceWidth - 2));
+    const rightWidth = Math.min(autoBackgroundRightCap, Math.max(1, sourceWidth - leftWidth - 1));
+    const sourceCenterWidth = sourceWidth - leftWidth - rightWidth;
+    const targetCenterWidth = autoBackgroundWidth - leftWidth - rightWidth;
+
+    if (sourceCenterWidth <= 0 || targetCenterWidth <= 0) return;
+
+    const canvas = document.createElement("canvas");
+    canvas.width = autoBackgroundWidth;
+    canvas.height = sourceHeight;
+
+    const context = canvas.getContext("2d");
+    if (!context) return;
+
+    const sourceRightX = leftWidth + sourceCenterWidth;
+    context.imageSmoothingEnabled = true;
+    context.imageSmoothingQuality = "high";
+
+    // 左段：原宽度绘制，不拉伸。
+    context.drawImage(
+      sourceImage,
+      0, 0, leftWidth, sourceHeight,
+      0, 0, leftWidth, sourceHeight
+    );
+    // 中段：仅横向拉伸，高度及上下边缘保持不变。
+    context.drawImage(
+      sourceImage,
+      leftWidth, 0, sourceCenterWidth, sourceHeight,
+      leftWidth, 0, targetCenterWidth, sourceHeight
+    );
+    // 右段：保留箭头尖端和阴影的原始宽度。
+    context.drawImage(
+      sourceImage,
+      sourceRightX, 0, rightWidth, sourceHeight,
+      autoBackgroundWidth - rightWidth, 0, rightWidth, sourceHeight
+    );
+
+    autoBackgroundSrc.value = canvas.toDataURL("image/png");
+  };
+
+  sourceImage.src = autoBackgroundImageUrl;
+});
 
 function scheduleAutoSelect() {
   clearAutoSelectTimer();
@@ -56,7 +116,7 @@ function scheduleAutoSelect() {
   if (!uiState.autoMode.value || !props.selection.length) return;
   autoSelecting.value = true;
   autoProgress.value = 0;
-  const waitTime = Math.max(100, Number(uiState.playing.value.autoWaitTime) || 1500);
+  const waitTime = Math.max(100, Number(uiState.playing.value.autoSelectWaitTime) || 1500);
   const startedAt = performance.now();
   const updateProgress = () => {
     if (generation !== autoSelectGeneration || !uiState.autoMode.value || !props.selection.length) return;
@@ -72,7 +132,7 @@ function scheduleAutoSelect() {
   }, waitTime);
 }
 
-watch(() => [props.selection, uiState.autoMode.value, uiState.playing.value.autoWaitTime], scheduleAutoSelect, { deep: true, immediate: true });
+watch(() => [props.selection, uiState.autoMode.value, uiState.playing.value.autoSelectWaitTime], scheduleAutoSelect, { deep: true, immediate: true });
 onBeforeUnmount(() => {
   autoSelectGeneration++;
   clearAutoSelectTimer();
@@ -90,8 +150,8 @@ const { height: selectorElementHeight } = useElementSize(selectorElement as Ref<
 const selectorMarginTop = computed(
   () =>
     `${
-      Math.max(0, selectorContainerHeight.value - selectorElementHeight.value) /
-      3
+      Math.max(0, selectorContainerHeight.value - selectorElementHeight.value) *
+      0.406
     }px`
 );
 
@@ -212,11 +272,16 @@ function parseTextEffect(_text: Text) {
         }"
       >
         <div class="ba-selector-item">
-          <svg v-if="index === 0 && autoSelecting" class="auto-select-indicator" viewBox="0 0 24 24" aria-hidden="true">
-            <path v-if="autoProgress > 0" class="auto-select-sector" :d="autoSectorPath" />
-            <circle class="auto-select-outline" cx="12" cy="12" r="10" />
-          </svg>
           <div v-html="option.text"></div>
+        </div>
+        <div v-if="index === 0 && autoSelecting" class="auto-select-badge" aria-hidden="true">
+          <img v-if="autoBackgroundSrc" class="auto-select-background" :src="autoBackgroundSrc" draggable="false" />
+          <span class="auto-select-label">{{ autoBadgeLabel }}</span>
+          <svg class="auto-select-indicator" viewBox="0 0 24 24">
+            <circle class="auto-select-disc" cx="12" cy="12" r="9.5" />
+            <path v-if="autoProgress > 0" class="auto-select-sector" :d="autoSectorPath" />
+            <circle class="auto-select-outline" cx="12" cy="12" r="9.5" />
+          </svg>
         </div>
       </div>
       <!--eslint-enable vue/require-v-for-key-->
@@ -244,12 +309,26 @@ function parseTextEffect(_text: Text) {
 
   .ba-selector {
     $font-size: 1.5em;
+    --auto-badge-width: 50px;
+    --auto-badge-height: 23px;
+    --auto-badge-top: -10px;
+    --auto-badge-left: 13px;
+    --auto-label-left: 6px;
+    --auto-label-top: 50%;
+    --auto-label-size: 11px;
+    --auto-indicator-right: 5px;
+    --auto-indicator-top: 50%;
+    --auto-indicator-size: 14px;
     display: flex;
     flex-direction: column;
     gap: 1em;
     width: 80%;
     transform-origin: center center;
     animation: ba-selector-appear 0.7s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+
+    .ba-selector-list {
+      position: relative;
+    }
 
     .ba-selector-item {
       position: relative;
@@ -267,7 +346,7 @@ function parseTextEffect(_text: Text) {
         ),
         center / 100% url("../assets/UITex_BGPoliLight_1.svg") rgb(164 216 237)
           no-repeat;
-      padding: 0.5em 1em;
+      padding: 0.2em 1em;
       color: #344a6e;
       font-family: "StoryLocalFont", "BA-Story-Font", "Resource Han Rounded CN Bold", "Resource Han Rounded CN Heavy",
         "Resource Han Rounded CN", "Source Han Rounded CN", "Source Han Rounded SC",
@@ -278,39 +357,23 @@ function parseTextEffect(_text: Text) {
       font-weight: bold;
       font-size: max($font-size, 14px);
       text-align: center;
+
       div {
         transform: skewX(10deg);
       }
-      .auto-select-indicator {
-        display: block;
-        position: absolute;
-        z-index: 2;
-        top: -8px;
-        left: -8px;
-        width: 24px;
-        height: 24px;
-        overflow: visible;
-        filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.2));
-        pointer-events: none;
-      }
-      .auto-select-sector {
-        fill: #ffd84d;
-      }
-      .auto-select-outline {
-        fill: transparent;
-        stroke: #ffd84d;
-        stroke-width: 2;
-      }
+
       :deep(.ruby) {
         display: inline-block;
         position: relative;
         height: $font-size;
         line-height: $font-size;
+
         .rb {
           display: inline-block;
           height: $font-size;
           line-height: $font-size;
         }
+
         .rt {
           position: absolute;
           top: calc(-1 * #{$font-size} * 0.5);
@@ -322,6 +385,64 @@ function parseTextEffect(_text: Text) {
           white-space: nowrap;
         }
       }
+    }
+
+    .auto-select-badge {
+      display: block;
+      position: absolute;
+      z-index: 3;
+      top: var(--auto-badge-top);
+      left: var(--auto-badge-left);
+      width: var(--auto-badge-width);
+      height: var(--auto-badge-height);
+      pointer-events: none;
+    }
+
+    .auto-select-background {
+      display: block;
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
+    .auto-select-label {
+      display: block;
+      position: absolute;
+      top: var(--auto-label-top);
+      left: var(--auto-label-left);
+      transform: translateY(-50%);
+      color: #493711;
+      font-size: var(--auto-label-size);
+      font-weight: 800;
+      line-height: 1;
+      white-space: nowrap;
+    }
+
+    .auto-select-indicator {
+      display: block;
+      position: absolute;
+      top: var(--auto-indicator-top);
+      right: var(--auto-indicator-right);
+      width: var(--auto-indicator-size);
+      height: var(--auto-indicator-size);
+      transform: translateY(-50%);
+      overflow: visible;
+    }
+
+    .auto-select-disc {
+      fill: #24242a;
+    }
+
+    .auto-select-sector {
+      fill: rgba(255, 255, 255, 0.78);
+    }
+
+    .auto-select-outline {
+      fill: none;
+      stroke: #fff;
+      stroke-width: 1.8;
     }
   }
 }
