@@ -36,6 +36,7 @@ import CharacterEffectPlayerInstance, {
 } from "./actionPlayer";
 import CharacterEmotionPlayerInstance from "./emotionPlayer";
 import CharacterFXPlayerInstance from "./fxPlayer";
+import { disposeAnimationControl, initAnimationControl } from "./animationControl";
 import { hasAnimation } from "../../../shared/utils.ts";
 
 const AnimationIdleTrack = 0; // 光环动画track index
@@ -57,6 +58,8 @@ const EffectPlayerMap: IEffectPlayerMap = {
 export const CharacterLayerInstance: CharacterLayer = {
   init() {
     const { app } = usePlayerStore();
+    initAnimationControl();
+    eventBus.on("dispose", () => this.dispose());
     // 将stage的sort设置为true,此时sprite将按照zIndex属性进行显示的排序,而是不按照children array的顺序
     app.stage.sortableChildren = true;
     document.addEventListener("resize", this.onWindowResize);
@@ -85,6 +88,8 @@ export const CharacterLayerInstance: CharacterLayer = {
   dispose(): boolean {
     document.removeEventListener("resize", this.onWindowResize);
     eventBus.off("showCharacter", showCharacter);
+    disposeAnimationControl();
+    Object.values(EffectPlayerMap).forEach(player => player.dispose());
     // 删除眨眼的handler
     characterMapListForeach(it => clearWinkHandler(it.winkObject));
     //TODO 销毁各种sprite,spine实体
@@ -239,6 +244,7 @@ export const CharacterLayerInstance: CharacterLayer = {
     if (!this.beforeProcessShowCharacterAction(data.characters)) {
       return false;
     }
+    const generation = storyHandler.playGeneration;
     const mapList = this.buildCharacterEffectInstance(data);
     //将data没有但显示着的角色取消highlight
     characterMapListForeach(character => {
@@ -279,14 +285,18 @@ export const CharacterLayerInstance: CharacterLayer = {
 
     // 处理sync情况
     Promise.all(mapList.map(character => this.showOneCharacter(character)))
-      .then(this.characterDone)
+      .then(() => {
+        if (generation === storyHandler.playGeneration) {
+          this.characterDone();
+        }
+      })
       .catch(reason => {
         if (reason.some((it: unknown) => it)) {
-          // TODO: pixi 7 destroy() 不检查 _texture 是否有 off 方法，会报错
-          // 不影响播放，有空的可以水一个 pr
           console.error(reason);
         }
-        this.characterDone();
+        if (generation === storyHandler.playGeneration) {
+          this.characterDone();
+        }
       });
     return true;
   },

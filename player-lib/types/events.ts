@@ -183,6 +183,18 @@ export type Events = {
    */
   next: undefined;
   /**
+   * 用户主动跳过当前剧情节点
+   */
+  advance: undefined;
+  /**
+   * 快速完成当前节点的角色表情与移动动画
+   */
+  skipCharacterAnimations: undefined;
+  /**
+   * 停止当前节点语音
+   */
+  skipVoice: undefined;
+  /**
    * 根据选项加入下一剧情语句
    */
   select: number;

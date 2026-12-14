@@ -23,6 +23,7 @@ import { disposeUiState, useUiState } from "@/stores/state";
 import { PlayerConfigs, StoryUnit } from "@/types/common";
 import { watch } from "vue";
 import { excelApi } from "@/api";
+import { resetCharacterAnimationSkip } from "@/layers/characterLayer/animationControl";
 import type { VideoExcelTableItem } from "@/types/excels";
 // 注册全局 PIXI
 import * as PIXI from "pixi.js";
@@ -55,6 +56,10 @@ const assetFailureCooldown = new Map<string, number>();
 const ASSET_FAILURE_COOLDOWN_MS = 30000;
 let voiceLanguageChangeHandler: ((event: Event) => void) | undefined;
 let storyLanguageChangeHandler: (() => void) | undefined;
+let textDoneTimer: ReturnType<typeof setTimeout> | undefined;
+let autoModeStartTimer: ReturnType<typeof setTimeout> | undefined;
+let autoRetryTimer: ReturnType<typeof setTimeout> | undefined;
+let stopAutoModeWatch: (() => void) | undefined;
 
 export async function checkloadAssetAlias(alias: string, url: string, trackInStoryLoad = true) {
   if (resourcesLoader.loadedList.includes(alias)) return Promise.resolve();
@@ -103,6 +108,24 @@ export function continuePlay() {
  * 回收播放器资源, 让播放器回到初始状态
  */
 export function dispose() {
+  storyHandler.playGeneration++;
+  storyHandler.advanceRequested = false;
+  storyHandler.unitPlaying = false;
+  storyHandler.stopAuto();
+  if (textDoneTimer !== undefined) {
+    clearTimeout(textDoneTimer);
+    textDoneTimer = undefined;
+  }
+  if (autoModeStartTimer !== undefined) {
+    clearTimeout(autoModeStartTimer);
+    autoModeStartTimer = undefined;
+  }
+  if (autoRetryTimer !== undefined) {
+    clearTimeout(autoRetryTimer);
+    autoRetryTimer = undefined;
+  }
+  stopAutoModeWatch?.();
+  stopAutoModeWatch = undefined;
   if (voiceLanguageChangeHandler) {
     window.removeEventListener("ba-story-voice-language-change", voiceLanguageChangeHandler);
     voiceLanguageChangeHandler = undefined;
@@ -160,6 +183,8 @@ export const eventEmitter = {
    * 注册事件
    */
   init() {
+    storyHandler.advanceRequested = false;
+    storyHandler.stopAuto();
     //初始化值
     for (const key of Object.keys(eventEmitter) as Array<
       keyof typeof eventEmitter
@@ -170,6 +195,11 @@ export const eventEmitter = {
     }
     this.l2dPlaying = false;
     eventBus.on("next", () => {
+      if (textDoneTimer !== undefined) {
+        clearTimeout(textDoneTimer);
+        textDoneTimer = undefined;
+        this.textDone = true;
+      }
       storyHandler.next();
       if (!this.unitDone) {
         this.textDone = true;
@@ -189,7 +219,14 @@ export const eventEmitter = {
       }
     });
     eventBus.on("isStoryLogShow", e => (eventEmitter.isStoryLogShow = e));
-    let textDoneTimer: ReturnType<typeof setTimeout> | undefined;
+    eventBus.on("advance", () => {
+      if (textDoneTimer !== undefined) {
+        clearTimeout(textDoneTimer);
+        textDoneTimer = undefined;
+        this.textDone = true;
+      }
+      storyHandler.advance();
+    });
     eventBus.on("popupVideoDone", () => (eventEmitter.videoDone = true));
     eventBus.on("effectDone", () => (eventEmitter.effectDone = true));
     eventBus.on("characterDone", () => (eventEmitter.characterDone = true));
@@ -204,16 +241,10 @@ export const eventEmitter = {
         eventEmitter.l2dAnimationDone = e.done;
       }
     });
-    eventBus.on("next", () => {
-      if (textDoneTimer) {
+    eventBus.on("textDone", () => {
+      if (textDoneTimer !== undefined) {
         clearTimeout(textDoneTimer);
         textDoneTimer = undefined;
-        eventEmitter.textDone = true;
-      }
-    });
-    eventBus.on("textDone", () => {
-      if (textDoneTimer) {
-        clearTimeout(textDoneTimer);
       }
       if (storyHandler.auto) {
         textDoneTimer = setTimeout(() => {
@@ -225,12 +256,18 @@ export const eventEmitter = {
       }
     });
     const { autoMode } = useUiState();
-    watch(
+    stopAutoModeWatch?.();
+    stopAutoModeWatch = watch(
       () => autoMode.value,
-      cur => {
+      (cur: boolean) => {
+        if (autoModeStartTimer !== undefined) {
+          clearTimeout(autoModeStartTimer);
+          autoModeStartTimer = undefined;
+        }
         if (cur) {
-          setTimeout(() => {
-            if (autoMode.value) {
+          autoModeStartTimer = setTimeout(() => {
+            autoModeStartTimer = undefined;
+            if (autoMode.value && !storyHandler.isEnd) {
               storyHandler.startAuto();
             }
           }, 1500);
@@ -1034,77 +1071,89 @@ export function stop() {
 }
 
 function waitForStoryUnitPlayComplete(currentIndex: number, generation = storyHandler.playGeneration) {
-  let startTime = Date.now();
-  let leftTime = 50000;
-  let interval = 0;
+  const { tabActivated } = useUiState();
+  const maxWaitTime = 50000;
 
-  return new Promise<void>((resolve, reject) => {
-    const { tabActivated } = useUiState();
-    // FIXME: 是不是这里导致的开局播放卡死？
-    const watchSideEffect = watch(
+  return new Promise<void>(resolve => {
+    let remainingTime = maxWaitTime;
+    let startedAt = 0;
+    let interval: ReturnType<typeof setInterval> | undefined;
+    let settled = false;
+    let stopWatching = () => {};
+
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      if (interval !== undefined) {
+        clearInterval(interval);
+        interval = undefined;
+      }
+      stopWatching();
+      resolve();
+    };
+
+    const isComplete = () =>
+      generation !== storyHandler.playGeneration ||
+      storyHandler.isEnd ||
+      eventEmitter.unitDone ||
+      storyHandler.currentStoryIndex !== currentIndex;
+
+    const check = () => {
+      if (settled) return;
+      if (isComplete()) {
+        finish();
+        return;
+      }
+      if (Date.now() - startedAt < remainingTime) return;
+
+      const waitingKeys = Object.keys(eventEmitter)
+        .filter(key => key.endsWith("Done") && key !== "unitDone")
+        .filter(key => !eventEmitter[key as keyof typeof eventEmitter]);
+
+      console.warn(
+        `故事节点 index: ${storyHandler.currentStoryIndex} 长时间未完成，已自动释放等待状态`,
+        storyHandler.currentStoryUnit,
+        waitingKeys
+      );
+
+      waitingKeys.forEach(key => {
+        Reflect.set(eventEmitter, key, true);
+      });
+      finish();
+    };
+
+    const pause = () => {
+      if (interval === undefined) return;
+      clearInterval(interval);
+      interval = undefined;
+      remainingTime = Math.max(0, remainingTime - (Date.now() - startedAt));
+    };
+
+    const resume = () => {
+      if (settled || interval !== undefined) return;
+      if (isComplete()) {
+        finish();
+        return;
+      }
+      startedAt = Date.now();
+      interval = setInterval(check, 100);
+      check();
+    };
+
+    stopWatching = watch(
       () => tabActivated.value,
-      cur => {
-        if (cur) {
-          restart();
+      (hidden: boolean) => {
+        if (hidden) {
+          pause();
         } else {
-          resetTime();
+          resume();
         }
       }
     );
-    function resetTime() {
-      clearInterval(interval);
-      const now = Date.now();
-      leftTime = leftTime - (now - startTime);
-    }
-    function restart() {
-      clearInterval(interval);
-      startTime = Date.now();
-      start();
-    }
-    function end() {
-      clearInterval(interval);
-      watchSideEffect();
-    }
-    function start() {
-      interval = window.setInterval(() => {
-        // 重启后旧节点等待必须结束，即使重启回到相同 index 也不能继续阻塞。
-        if (generation !== storyHandler.playGeneration) {
-          end();
-          resolve();
-          return;
-        }
-        if (storyHandler.isEnd) {
-          end();
-          resolve();
-        }
-        if (
-          eventEmitter.unitDone ||
-          storyHandler.currentStoryIndex !== currentIndex
-        ) {
-          end();
-          resolve();
-        } else if (Date.now() - startTime >= leftTime) {
-          end();
-          // eslint-disable-next-line max-len
-          const waitingKeys = Object.keys(eventEmitter)
-            .filter(it => it.endsWith("Done") && it !== "unitDone")
-            .filter(it => !eventEmitter[it as keyof typeof eventEmitter]);
-          console.warn(
-            `故事节点 index: ${storyHandler.currentStoryIndex}长时间未完成`,
-            storyHandler.currentStoryUnit,
-            waitingKeys
-          );
 
-          // FIXME: 重写逻辑解决莫名其妙的播放卡死?
-          // reject();
-          // waitingKeys.forEach((key) => {
-          //   Reflect.set(eventEmitter, key, true);
-          // });
-          resolve();
-        }
-      });
+    if (!tabActivated.value) {
+      resume();
     }
-    restart();
   });
 }
 
@@ -1119,6 +1168,7 @@ export const storyHandler = {
   auto: false,
   autoGeneration: 0,
   playGeneration: 0,
+  advanceRequested: false,
   isEnd: false,
   isSkip: false,
 
@@ -1191,7 +1241,36 @@ export const storyHandler = {
     return true;
   },
 
+  advance() {
+    const currentStoryUnit = this.currentStoryUnit;
+    if (
+      currentStoryUnit?.textAbout?.options ||
+      (currentStoryUnit?.textAbout?.titleInfo &&
+        currentStoryUnit.type !== "place") ||
+      eventEmitter.l2dPlaying ||
+      currentStoryUnit.l2d
+    ) {
+      return;
+    }
+
+    useUiState().autoMode.value = false;
+    this.stopAuto();
+
+    if (this.advanceRequested) return;
+
+    this.advanceRequested = true;
+    eventBus.emit("skipVoice");
+    eventEmitter.VoiceJpDone = true;
+    eventBus.emit("skipCharacterAnimations");
+
+    if (!this.unitPlaying && eventEmitter.unitDone) {
+      this.advanceRequested = false;
+      this.next();
+    }
+  },
+
   next() {
+    resetCharacterAnimationSkip();
     if (this.isSkip && !eventEmitter.l2dPlaying) {
       storyHandler.storyIndexIncrement();
       // 快进用 storyPlay 需要考虑 unitPlaying, 同时会有一个while循环在里边导致控制不符合预期
@@ -1258,6 +1337,10 @@ export const storyHandler = {
         }
         if (generation === this.playGeneration) {
           this.unitPlaying = false;
+          if (this.advanceRequested && eventEmitter.unitDone) {
+            this.advanceRequested = false;
+            this.next();
+          }
         }
       } catch (error) {
         if (generation === this.playGeneration) {
@@ -1285,7 +1368,10 @@ export const storyHandler = {
    */
   end() {
     console.log("播放结束");
-    this.auto = false;
+    resetCharacterAnimationSkip();
+    this.advanceRequested = false;
+    this.stopAuto();
+    useUiState().autoMode.value = false;
     this.isEnd = true;
     this.endCallback();
   },
@@ -1302,9 +1388,12 @@ export const storyHandler = {
         this.storyPlay();
       }
     } else {
-      //可能storyPlay正要结束但还没结束导致判断错误
-      setTimeout(() => {
-        if (generation === this.autoGeneration && !this.unitPlaying && this.auto) {
+      if (autoRetryTimer !== undefined) {
+        clearTimeout(autoRetryTimer);
+      }
+      autoRetryTimer = setTimeout(() => {
+        autoRetryTimer = undefined;
+        if (generation === this.autoGeneration && !this.unitPlaying && this.auto && !this.isEnd) {
           if (this.currentStoryUnit.type !== "option") {
             this.storyIndexIncrement();
             this.storyPlay();
@@ -1320,6 +1409,10 @@ export const storyHandler = {
   stopAuto() {
     this.auto = false;
     this.autoGeneration++;
+    if (autoRetryTimer !== undefined) {
+      clearTimeout(autoRetryTimer);
+      autoRetryTimer = undefined;
+    }
   },
 };
 

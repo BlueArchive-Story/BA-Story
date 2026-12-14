@@ -238,6 +238,13 @@ export function soundInit() {
     window.removeEventListener("focus", onAudioResume);
     document.removeEventListener("visibilitychange", onAudioResume);
   });
+  eventBus.on("skipVoice", () => {
+    if (voice) {
+      voice.off("end");
+      voice.stop();
+      voice = undefined;
+    }
+  });
   eventBus.on("stop", () => {
     soundDispose();
   });

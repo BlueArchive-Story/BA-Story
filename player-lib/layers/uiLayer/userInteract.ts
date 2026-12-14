@@ -5,12 +5,16 @@ import { usePlayerStore } from "@/stores";
 const keyStatus = {} as any;
 
 // 进行下一步的定时器
-let nexting: any;
+let nexting: ReturnType<typeof setInterval> | undefined;
 function clearNextInterval() {
-  if (nexting) {
+  if (nexting !== undefined) {
     clearInterval(nexting);
-    storyHandler.isSkip = false;
+    nexting = undefined;
   }
+  storyHandler.isSkip = false;
+  Object.keys(keyStatus).forEach(key => {
+    keyStatus[key] = false;
+  });
 }
 const keyEvent = (e: KeyboardEvent) => {
   keyStatus[e.key] = true;
@@ -48,8 +52,10 @@ const keyEvent = (e: KeyboardEvent) => {
 };
 const keyUpEvent = (e: KeyboardEvent) => {
   keyStatus[e.key] = false;
-  clearInterval(nexting);
-  nexting = undefined;
+  if (nexting !== undefined) {
+    clearInterval(nexting);
+    nexting = undefined;
+  }
   switch (e.key) {
     case "Control":
       storyHandler.isSkip = false;
@@ -143,7 +149,11 @@ function interactNext() {
     console.log("不允许下一步", storyHandler.currentStoryUnit);
     return;
   }
-  eventBus.emit("next");
+  if (storyHandler.isSkip) {
+    eventBus.emit("next");
+  } else {
+    eventBus.emit("advance");
+  }
 }
 function isPlayerFocus() {
   return document.activeElement?.className.includes("baui");

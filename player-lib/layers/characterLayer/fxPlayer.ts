@@ -1,6 +1,7 @@
 import { usePlayerStore } from "@/stores";
 import { Sprite } from "pixi.js";
 import gsap from "gsap";
+import { waitForTimeline } from "./animationControl";
 import fxOptions from "./options/fxOptions";
 import {
   CharacterEffectInstance,
@@ -111,15 +112,10 @@ function timelinePromise(
   timeLine: gsap.core.Timeline,
   destroyImgs: Sprite[]
 ) {
-  return new Promise<void>((resolve, reject) => {
-    timeLine
-      .then(() => {
-        resolve();
-        for (const img of destroyImgs) {
-          img.destroy();
-        }
-      })
-      .catch(reason => reject(reason));
+  return waitForTimeline(timeLine, () => {
+    for (const img of destroyImgs) {
+      img.destroy();
+    }
   });
 }
 

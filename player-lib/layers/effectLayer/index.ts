@@ -111,6 +111,7 @@ export function effectInit() {
     }
   });
   eventBus.on("playEffect", async effects => {
+    const generation = storyHandler.playGeneration;
     const promiseArray: Array<Promise<any>> = [];
     for (const effect of effects.otherEffect) {
       const bgInstance = playerStore.bgInstance;
@@ -143,7 +144,9 @@ export function effectInit() {
       );
     }
     await Promise.allSettled(promiseArray);
-    eventBus.emit("effectDone");
+    if (generation === storyHandler.playGeneration) {
+      eventBus.emit("effectDone");
+    }
   });
   eventBus.on("removeEffect", removeEffect);
   eventBus.on("stop", resetTransitionInput);

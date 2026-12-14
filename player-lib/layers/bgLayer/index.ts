@@ -39,16 +39,22 @@ const BgLayerInstance: BgLayer = {
    * 事件监听处理函数
    */
   handleShowBg({ url, overlap }) {
-    Assets.load(url).then(() => {
-      const instance = this.getBgSpriteFromResource(url);
-      if (instance) {
-        if (overlap) {
-          this.loadBgOverlap(instance, overlap);
-        } else {
-          this.loadBg(instance);
+    Assets.load(url)
+      .then(() => {
+        const instance = this.getBgSpriteFromResource(url);
+        if (!instance) {
+          if (overlap) eventBus.emit("bgOverLapDone");
+          return;
         }
-      }
-    });
+        if (overlap) {
+          return this.loadBgOverlap(instance, overlap);
+        }
+        this.loadBg(instance);
+      })
+      .catch((error: unknown) => {
+        console.error("背景资源加载失败：", url, error);
+        if (overlap) eventBus.emit("bgOverLapDone");
+      });
   },
 
   handleResize() {
@@ -94,14 +100,18 @@ const BgLayerInstance: BgLayer = {
     app.stage.addChild(instance);
     setBgInstance(instance);
 
-    await tl.fromTo(
-      instance,
-      { alpha: 0 },
-      { alpha: 1, duration: overlap / 1000 }
-    );
-    eventBus.emit("bgOverLapDone");
-
-    oldInstance && app.stage.removeChild(oldInstance);
+    try {
+      await tl.fromTo(
+        instance,
+        { alpha: 0 },
+        { alpha: 1, duration: overlap / 1000 }
+      );
+    } catch (error) {
+      console.error("背景叠化播放失败：", error);
+    } finally {
+      eventBus.emit("bgOverLapDone");
+      oldInstance && app.stage.removeChild(oldInstance);
+    }
   },
 };
 

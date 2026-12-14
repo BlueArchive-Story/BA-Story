@@ -1,6 +1,7 @@
 import eventBus from "@/eventBus";
 import { usePlayerStore } from "@/stores";
 import gsap, { Power4 } from "gsap";
+import { waitForTimeline } from "./animationControl";
 import { Spine } from "@esotericsoftware/spine-pixi-v7";
 import { Container, Sprite } from "pixi.js";
 import emotionOptions from "./options/emotionOptions";
@@ -13,11 +14,28 @@ import {
   Scale,
 } from "@/types/characterLayer";
 
+function clearEmotionNodes() {
+  const { currentCharacterMap } = usePlayerStore();
+  for (const characters of currentCharacterMap.values()) {
+    for (const character of characters) {
+      for (const child of [...character.instance.children]) {
+        if (Reflect.get(child, "__storyEmotion")) {
+          child.parent?.removeChild(child);
+          child.visible = false;
+        }
+      }
+    }
+  }
+}
+
 const CharacterEmotionPlayerInstance: CharacterEmotionPlayer = {
   init() {
-    return;
+    eventBus.off("skipCharacterAnimations", clearEmotionNodes);
+    eventBus.on("skipCharacterAnimations", clearEmotionNodes);
   },
-  dispose(): void {},
+  dispose(): void {
+    eventBus.off("skipCharacterAnimations", clearEmotionNodes);
+  },
   getHandlerFunction(type: EmotionWord) {
     return Reflect.get(this, type);
   },
@@ -900,6 +918,7 @@ function prepareEmotionContainer(
   const offsetY = (options.startPositionOffset.y - 1.2) * 1012;
   container.position.set(offsetX, offsetY);
   container.zIndex = 10;
+  Reflect.set(container, "__storyEmotion", true);
   spine.addChild(container);
   return {
     offsetX,
@@ -926,17 +945,17 @@ function getRelativeScale(img: Sprite, options: EmotionOptions[EmotionWord]) {
  * @returns 生成的promise
  */
 function timelinePromise(timeLine: gsap.core.Timeline, destroyImgs: Sprite[]) {
-  return new Promise<void>((resolve, reject) => {
-    timeLine
-      .then(() => {
-        resolve();
-        for (const img of destroyImgs) {
-          img.destroy();
-        }
-      })
-      .catch(reason => reject(reason));
-  });
+  return waitForTimeline(
+    timeLine,
+    () => {
+      for (const img of destroyImgs) {
+        img.destroy();
+      }
+    },
+    "emotion"
+  );
 }
+
 
 /**
  * 将帧数转化为秒, 在每秒60帧的前提下计算

@@ -1,5 +1,6 @@
 import { usePlayerStore } from "@/stores";
 import gsap from "gsap";
+import { waitForTimeline } from "./animationControl";
 import type { Spine } from "@esotericsoftware/spine-pixi-v7";
 import actionOptions from "./options/actionOptions";
 import {
@@ -49,15 +50,13 @@ const CharacterEffectPlayerInstance: CharacterEffectPlayer = {
     const finalAlpha = colorFilter.alpha;
     colorFilter.alpha = 1;
 
-    return new Promise(resolve => {
-      characterInstance.visible = true;
-      const timeLine = gsap.timeline();
-      timeLine.to(colorFilter, {
-        alpha: finalAlpha,
-        duration: 1,
-        onComplete: resolve,
-      });
+    characterInstance.visible = true;
+    const timeLine = gsap.timeline();
+    timeLine.to(colorFilter, {
+      alpha: finalAlpha,
+      duration: 1,
     });
+    return timeLinePromise(timeLine, undefined, "characterAction");
   },
   al(instance: CharacterEffectInstance): Promise<void> {
     initCharacter(instance);
@@ -75,7 +74,7 @@ const CharacterEffectPlayerInstance: CharacterEffectPlayer = {
       { pixi: { x: initX } },
       { pixi: { x: instance.instance.x }, duration }
     );
-    return timeLinePromise(tl);
+    return timeLinePromise(tl, undefined, "characterAction");
   },
   ar(instance: CharacterEffectInstance, option): Promise<void> {
     initCharacter(instance);
@@ -92,7 +91,7 @@ const CharacterEffectPlayerInstance: CharacterEffectPlayer = {
       { pixi: { x: -instance.instance.width } },
       { pixi: { x: instance.instance.x }, duration }
     );
-    return timeLinePromise(tl);
+    return timeLinePromise(tl, undefined, "characterAction");
   },
   closeup(instance: CharacterEffectInstance, options): Promise<void> {
     if (!instance.isCloseUp()) {
@@ -109,10 +108,14 @@ const CharacterEffectPlayerInstance: CharacterEffectPlayer = {
     const tl = gsap.timeline();
 
     tl.to(colorFilter, { alpha: 1, duration: options.duration });
-    return timeLinePromise(tl, () => {
-      instance.instance.alpha = 0;
-      instance.instance.visible = false;
-    });
+    return timeLinePromise(
+      tl,
+      () => {
+        instance.instance.alpha = 0;
+        instance.instance.visible = false;
+      },
+      "characterAction"
+    );
   },
   dl(instance: CharacterEffectInstance): Promise<void> {
     const tl = gsap.timeline({
@@ -126,7 +129,11 @@ const CharacterEffectPlayerInstance: CharacterEffectPlayer = {
       pixi: { x: -instance.instance.width },
       duration,
     });
-    return timeLinePromise(tl, () => (instance.instance.visible = false));
+    return timeLinePromise(
+      tl,
+      () => (instance.instance.visible = false),
+      "characterAction"
+    );
   },
   dr(instance: CharacterEffectInstance): Promise<void> {
     const { app } = usePlayerStore();
@@ -140,7 +147,11 @@ const CharacterEffectPlayerInstance: CharacterEffectPlayer = {
     const distance = finalX - instance.instance.x;
     const duration = distance / moveSpeedPx();
     tl.to(instance.instance, { pixi: { x: finalX }, duration });
-    return timeLinePromise(tl, () => (instance.instance.visible = false));
+    return timeLinePromise(
+      tl,
+      () => (instance.instance.visible = false),
+      "characterAction"
+    );
   },
   falldownR(instance: CharacterEffectInstance, options): Promise<void> {
     const tl = gsap.timeline();
@@ -196,12 +207,16 @@ const CharacterEffectPlayerInstance: CharacterEffectPlayer = {
         0
       );
 
-    return timeLinePromise(tl, () => {
-      instance.instance.angle = 0;
-      instance.instance.pivot = orginPivot;
-      instance.instance.visible = false;
-      instance.instance.y = originY;
-    });
+    return timeLinePromise(
+      tl,
+      () => {
+        instance.instance.angle = 0;
+        instance.instance.pivot = orginPivot;
+        instance.instance.visible = false;
+        instance.instance.y = originY;
+      },
+      "characterAction"
+    );
   },
   falldownL(instance, options) {
     const tl = gsap.timeline();
@@ -257,12 +272,16 @@ const CharacterEffectPlayerInstance: CharacterEffectPlayer = {
         0
       );
 
-    return timeLinePromise(tl, () => {
-      instance.instance.angle = 0;
-      instance.instance.pivot = orginPivot;
-      instance.instance.visible = false;
-      instance.instance.y = originY;
-    });
+    return timeLinePromise(
+      tl,
+      () => {
+        instance.instance.angle = 0;
+        instance.instance.pivot = orginPivot;
+        instance.instance.visible = false;
+        instance.instance.y = originY;
+      },
+      "characterAction"
+    );
   },
   greeting(instance: CharacterEffectInstance, options): Promise<void> {
     const tl = gsap.timeline();
@@ -305,19 +324,19 @@ const CharacterEffectPlayerInstance: CharacterEffectPlayer = {
     return timeLinePromise(tl);
   },
   m1(instance: CharacterEffectInstance): Promise<void> {
-    return timeLinePromise(moveTo(instance, 1));
+    return timeLinePromise(moveTo(instance, 1), undefined, "characterMovement");
   },
   m2(instance: CharacterEffectInstance): Promise<void> {
-    return timeLinePromise(moveTo(instance, 2));
+    return timeLinePromise(moveTo(instance, 2), undefined, "characterMovement");
   },
   m3(instance: CharacterEffectInstance): Promise<void> {
-    return timeLinePromise(moveTo(instance, 3));
+    return timeLinePromise(moveTo(instance, 3), undefined, "characterMovement");
   },
   m4(instance: CharacterEffectInstance): Promise<void> {
-    return timeLinePromise(moveTo(instance, 4));
+    return timeLinePromise(moveTo(instance, 4), undefined, "characterMovement");
   },
   m5(instance: CharacterEffectInstance): Promise<void> {
-    return timeLinePromise(moveTo(instance, 5));
+    return timeLinePromise(moveTo(instance, 5), undefined, "characterMovement");
   },
   shake(instance: CharacterEffectInstance, options): Promise<void> {
     const tl = gsap.timeline();
@@ -420,15 +439,12 @@ export function calcSpineStagePosition(
  * @param callBack 可选, 返回promise前调用的函数
  * @returns
  */
-async function timeLinePromise(
+function timeLinePromise(
   tl: gsap.core.Timeline,
-  callBack?: () => unknown
+  callBack?: () => unknown,
+  category?: "characterAction" | "characterMovement"
 ) {
-  await tl;
-
-  if (callBack) {
-    callBack();
-  }
+  return waitForTimeline(tl, callBack, category);
 }
 
 /**
