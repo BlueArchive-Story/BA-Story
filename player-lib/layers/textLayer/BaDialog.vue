@@ -31,30 +31,61 @@
           :src="loadingImageSrc"
           alt=""
         />
-        <div class="loading-resource-panel" role="log" aria-live="polite">
-          <div class="loading-resource-heading">
+        <div
+          ref="loadingResourcePanel"
+          class="loading-resource-panel"
+          :class="{ 'is-collapsed': loadingResourcePanelCollapsed }"
+          :style="loadingResourcePanelStyle"
+          @click.stop
+          role="log"
+          aria-live="polite"
+        >
+          <div
+            class="loading-resource-heading"
+            @pointerdown="startLoadingResourcePanelDrag"
+            @pointermove="moveLoadingResourcePanel"
+            @pointerup="endLoadingResourcePanelInteraction"
+            @pointercancel="endLoadingResourcePanelInteraction"
+          >
             <strong>资源清单</strong>
-            <div class="loading-resource-heading-meta"><span>{{ loadLog.length }} 项资源</span><span>缓存 {{ cacheSizeText }}</span></div>
+            <button
+              class="loading-resource-toggle"
+              type="button"
+              :aria-label="loadingResourcePanelCollapsed ? '展开资源清单' : '折叠资源清单'"
+              @pointerdown.stop
+              @click.stop="loadingResourcePanelCollapsed = !loadingResourcePanelCollapsed"
+            >{{ loadingResourcePanelCollapsed ? '＋' : '－' }}</button>
           </div>
-          <div class="loading-resource-progress">
-            <div class="loading-resource-progress-meta"><strong>已完成 {{ loadSuccessCount }} / {{ loadLog.length }}</strong><span>未完成 {{ loadUnfinishedCount }} 项 · 加载中 {{ loadPendingCount }} · 失败 {{ loadFailedCount }}</span></div>
-            <div class="loading-resource-progress-track"><div class="loading-resource-progress-value" :style="{ width: `${loadProgressPercent}%` }" /></div>
-          </div>
-          <div v-if="!loadLog.length" class="loading-resource-empty">正在收集资源列表…</div>
-          <div v-for="resource in orderedLoadLog" :key="resource.key" class="loading-resource-item" :class="`is-${resource.status}`">
-            <div class="loading-resource-title">
-              <span class="loading-resource-status">{{ resource.status === "success" ? "已完成" : resource.status === "error" ? "加载失败" : resource.attempt > 1 ? "重试中" : "正在加载" }}</span>
-              <strong>{{ resource.name }}</strong>
-              <span class="loading-resource-attempt">第 {{ resource.attempt }} / {{ resource.maxAttempts }} 次（重试 {{ Math.max(0, resource.attempt - 1) }} / 3）</span>
+          <div v-if="!loadingResourcePanelCollapsed" class="loading-resource-body">
+            <div class="loading-resource-progress">
+              <div class="loading-resource-progress-meta"><strong>已完成 {{ loadSuccessCount }} / {{ loadLog.length }}</strong></div>
+              <div class="loading-resource-progress-track"><div class="loading-resource-progress-value" :style="{ width: `${loadProgressPercent}%` }" /></div>
             </div>
-            <div class="loading-resource-url">{{ resource.url }}</div>
-            <pre v-if="resource.error" class="loading-resource-error">{{ resource.error }}</pre>
+            <div v-if="!loadLog.length" class="loading-resource-empty">正在收集资源列表…</div>
+            <div v-for="resource in orderedLoadLog" :key="resource.key" class="loading-resource-item" :class="`is-${resource.status}`">
+              <div class="loading-resource-title">
+                <span class="loading-resource-status">{{ resource.status === "success" ? "已完成" : resource.status === "error" ? "加载失败" : resource.attempt > 1 ? "重试中" : "正在加载" }}</span>
+                <strong>{{ resource.name }}</strong>
+              </div>
+              <div class="loading-resource-url">{{ resource.url }}</div>
+              <pre v-if="resource.error" class="loading-resource-error">{{ resource.error }}</pre>
+            </div>
+            <div v-if="loadFatal" class="loading-resource-fatal">
+              <strong>资源加载已停止</strong>
+              <pre class="loading-resource-fatal-detail">{{ loadFatal }}</pre>
+              <button class="loading-resource-exit" type="button" @click.stop="handleExitFailedLoading">退出剧情</button>
+            </div>
           </div>
-          <div v-if="loadFatal" class="loading-resource-fatal">
-            <strong>资源加载已停止</strong>
-            <pre class="loading-resource-fatal-detail">{{ loadFatal }}</pre>
-            <button class="loading-resource-exit" type="button" @click.stop="handleExitFailedLoading">退出剧情</button>
-          </div>
+          <div
+            v-if="!loadingResourcePanelCollapsed"
+            class="loading-resource-resize"
+            role="separator"
+            aria-label="调整资源清单窗口大小"
+            @pointerdown.stop.prevent="startLoadingResourcePanelResize"
+            @pointermove="moveLoadingResourcePanel"
+            @pointerup="endLoadingResourcePanelInteraction"
+            @pointercancel="endLoadingResourcePanelInteraction"
+          />
         </div>
       </div>
       <div
@@ -736,7 +767,6 @@ function handleStartLoading(url: LoadingImageUrl) {
   loadFatal.value = "";
   if (loadingImageSrc.value) {
     showLoading.value = true;
-    startCacheStatsPolling();
     return;
   }
   if (url.restrict) {
@@ -746,7 +776,6 @@ function handleStartLoading(url: LoadingImageUrl) {
     loadingImageSrc.value = `${url.url}LoadingImage_${loadingImageIndex + 1}.jpg`;
   }
   showLoading.value = true;
-  startCacheStatsPolling();
 }
 
 type LoadingResourceItem = {
@@ -760,38 +789,113 @@ type LoadingResourceItem = {
 };
 const loadLog = ref<LoadingResourceItem[]>([]);
 const loadFatal = ref("");
-const cacheBytes = ref<number | null>(null);
-let cacheStatsTimer: number | undefined;
 const loadSuccessCount = computed(() => loadLog.value.filter(item => item.status === "success").length);
-const loadFailedCount = computed(() => loadLog.value.filter(item => item.status === "error").length);
-const loadPendingCount = computed(() => loadLog.value.filter(item => item.status === "loading").length);
-const loadUnfinishedCount = computed(() => Math.max(0, loadLog.value.length - loadSuccessCount.value));
 const loadProgressPercent = computed(() => loadLog.value.length ? Math.round(loadSuccessCount.value / loadLog.value.length * 100) : 0);
 const orderedLoadLog = computed(() => [...loadLog.value].sort((a, b) => {
   const priority = (item: LoadingResourceItem) => item.status === "loading" ? 0 : item.status === "error" ? 1 : 2;
   return priority(a) - priority(b) || b.attempt - a.attempt || a.name.localeCompare(b.name);
 }));
-const cacheSizeText = computed(() => {
-  if (cacheBytes.value === null) return "统计中…";
-  const units = ["B", "KB", "MB", "GB", "TB"];
-  let value = cacheBytes.value, unit = 0;
-  while (value >= 1024 && unit < units.length - 1) { value /= 1024; unit++; }
-  return `约 ${value.toFixed(unit ? 1 : 0)} ${units[unit]}`;
+const loadingResourcePanel = ref<HTMLElement | null>(null);
+const loadingResourcePanelCollapsed = ref(false);
+const loadingResourcePanelPosition = ref<{ left: number; top: number } | null>(null);
+const loadingResourcePanelSize = ref<{ width: number; height: number } | null>(null);
+const loadingResourcePanelStyle = computed(() => {
+  const style: Record<string, string> = {};
+  if (loadingResourcePanelPosition.value) {
+    style.left = `${loadingResourcePanelPosition.value.left}px`;
+    style.top = `${loadingResourcePanelPosition.value.top}px`;
+  }
+  if (loadingResourcePanelSize.value) {
+    style.width = `${loadingResourcePanelSize.value.width}px`;
+    if (!loadingResourcePanelCollapsed.value) style.height = `${loadingResourcePanelSize.value.height}px`;
+  }
+  return style;
 });
-async function refreshCacheSize() {
-  try {
-    const stats = await (window as any).__BA_STORY_CACHE__?.stats?.();
-    if (Number.isFinite(stats?.cacheBytes)) cacheBytes.value = Math.max(0, Number(stats.cacheBytes));
-  } catch { /* 缓存统计不可用时不阻断剧情资源加载。 */ }
+type LoadingResourcePanelInteraction = {
+  type: "drag" | "resize";
+  pointerId: number;
+  startX: number;
+  startY: number;
+  startLeft: number;
+  startTop: number;
+  startWidth: number;
+  startHeight: number;
+};
+let loadingResourcePanelInteraction: LoadingResourcePanelInteraction | null = null;
+function startLoadingResourcePanelDrag(event: PointerEvent) {
+  if ((event.pointerType === "mouse" && event.button !== 0) || (event.target as HTMLElement).closest("button")) return;
+  const panel = loadingResourcePanel.value;
+  const parent = panel?.parentElement;
+  if (!panel || !parent) return;
+  const panelRect = panel.getBoundingClientRect();
+  const parentRect = parent.getBoundingClientRect();
+  const left = panelRect.left - parentRect.left;
+  const top = panelRect.top - parentRect.top;
+  loadingResourcePanelPosition.value = { left, top };
+  if (!loadingResourcePanelCollapsed.value) {
+    loadingResourcePanelSize.value = { width: panelRect.width, height: panelRect.height };
+  } else if (loadingResourcePanelSize.value) {
+    loadingResourcePanelSize.value = { ...loadingResourcePanelSize.value, width: panelRect.width };
+  }
+  loadingResourcePanelInteraction = {
+    type: "drag",
+    pointerId: event.pointerId,
+    startX: event.clientX,
+    startY: event.clientY,
+    startLeft: left,
+    startTop: top,
+    startWidth: panelRect.width,
+    startHeight: panelRect.height,
+  };
+  (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
 }
-function startCacheStatsPolling() {
-  if (cacheStatsTimer !== undefined) window.clearInterval(cacheStatsTimer);
-  void refreshCacheSize();
-  cacheStatsTimer = window.setInterval(() => { void refreshCacheSize(); }, 6000);
+function startLoadingResourcePanelResize(event: PointerEvent) {
+  if (event.pointerType === "mouse" && event.button !== 0) return;
+  const panel = loadingResourcePanel.value;
+  const parent = panel?.parentElement;
+  if (!panel || !parent) return;
+  const panelRect = panel.getBoundingClientRect();
+  const parentRect = parent.getBoundingClientRect();
+  const left = panelRect.left - parentRect.left;
+  const top = panelRect.top - parentRect.top;
+  loadingResourcePanelPosition.value = { left, top };
+  loadingResourcePanelSize.value = { width: panelRect.width, height: panelRect.height };
+  loadingResourcePanelInteraction = {
+    type: "resize",
+    pointerId: event.pointerId,
+    startX: event.clientX,
+    startY: event.clientY,
+    startLeft: left,
+    startTop: top,
+    startWidth: panelRect.width,
+    startHeight: panelRect.height,
+  };
+  (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
 }
-function stopCacheStatsPolling() {
-  if (cacheStatsTimer !== undefined) window.clearInterval(cacheStatsTimer);
-  cacheStatsTimer = undefined;
+function moveLoadingResourcePanel(event: PointerEvent) {
+  const interaction = loadingResourcePanelInteraction;
+  const panel = loadingResourcePanel.value;
+  const parent = panel?.parentElement;
+  if (!interaction || interaction.pointerId !== event.pointerId || !panel || !parent) return;
+  const deltaX = event.clientX - interaction.startX;
+  const deltaY = event.clientY - interaction.startY;
+  if (interaction.type === "drag") {
+    const left = Math.max(0, Math.min(parent.clientWidth - panel.offsetWidth, interaction.startLeft + deltaX));
+    const top = Math.max(0, Math.min(parent.clientHeight - panel.offsetHeight, interaction.startTop + deltaY));
+    loadingResourcePanelPosition.value = { left, top };
+    return;
+  }
+  const maxWidth = Math.max(1, parent.clientWidth - interaction.startLeft);
+  const maxHeight = Math.max(1, parent.clientHeight - interaction.startTop);
+  const minWidth = Math.min(240, maxWidth);
+  const minHeight = Math.min(132, maxHeight);
+  const width = Math.max(minWidth, Math.min(maxWidth, interaction.startWidth + deltaX));
+  const height = Math.max(minHeight, Math.min(maxHeight, interaction.startHeight + deltaY));
+  loadingResourcePanelSize.value = { width, height };
+}
+function endLoadingResourcePanelInteraction(event: PointerEvent) {
+  if (!loadingResourcePanelInteraction || loadingResourcePanelInteraction.pointerId !== event.pointerId) return;
+  loadingResourcePanelInteraction = null;
 }
 function handleResourceUpdate(event: Event) {
   const report = (event as CustomEvent<LoadingResourceItem>).detail;
@@ -814,7 +918,6 @@ function handleExitFailedLoading() {
  */
 function handleEndLoading() {
   showLoading.value = false;
-  stopCacheStatsPolling();
   nextTick(() => {
     loadingImageSrc.value = "";
   });
@@ -977,7 +1080,6 @@ onUnmounted(() => {
   eventBus.off("hidePopup", handlePopupClose);
   eventBus.off("startLoading", handleStartLoading);
   eventBus.off("loaded", handleEndLoading);
-  stopCacheStatsPolling();
   window.removeEventListener("ba-story-resource-update", handleResourceUpdate);
   window.removeEventListener("ba-story-resource-fatal", handleResourceFatal);
 });
@@ -1424,58 +1526,104 @@ $text-outline: -1px 0 black, 0 1px black, 1px 0 black, 0 -1px black;
     z-index: 2;
     top: max(1rem, env(safe-area-inset-top));
     left: max(1rem, env(safe-area-inset-left));
+    display: flex;
+    flex-direction: column;
     width: min(46vw, 620px);
-    max-width: calc(100% - 2rem);
-    max-height: min(68vh, 620px);
-    overflow: auto;
-    padding: .8rem .9rem;
-    border: 1px solid rgba(143, 190, 224, .5);
-    border-radius: .5rem;
-    background: rgba(4, 12, 24, .82);
+    height: min(68vh, 620px);
+    min-width: 240px;
+    min-height: 132px;
+    max-width: calc(100% - 1rem);
+    max-height: calc(100% - 1rem);
+    overflow: hidden;
+    padding: 0;
+    border: 1px solid rgba(143, 190, 224, .52);
+    border-radius: 9px;
+    background: rgba(5, 12, 24, .88);
+    box-shadow: 0 12px 34px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .04);
+    backdrop-filter: blur(12px);
     color: #dcecff;
     text-align: left;
     font: 500 clamp(11px, .78vw, 14px)/1.45 ui-monospace, SFMono-Regular, Consolas, monospace;
     overscroll-behavior: contain;
   }
-  .loading-resource-heading, .loading-resource-title {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: .35rem .7rem;
+  .loading-resource-panel.is-collapsed {
+    height: auto;
+    min-height: 0;
   }
   .loading-resource-heading {
-    position: sticky;
-    top: -.8rem;
+    position: relative;
     z-index: 1;
-    margin: -.8rem -.9rem .45rem;
-    padding: .7rem .9rem .55rem;
-    border-bottom: 1px solid rgba(143, 190, 224, .35);
-    background: rgba(4, 12, 24, .98);
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
+    min-height: 42px;
+    padding: .55rem .75rem;
+    border-bottom: 1px solid rgba(143, 190, 224, .3);
+    background: rgba(5, 12, 24, .98);
     color: #fff;
+    cursor: grab;
+    user-select: none;
+    touch-action: none;
   }
-  .loading-resource-heading-meta { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .2rem .65rem; color: #b8d5f2; font-size: .92em; }
-  .loading-resource-progress { margin: 0 0 .6rem; padding: .45rem .55rem .55rem; border: 1px solid rgba(143, 190, 224, .25); border-radius: .3rem; background: rgba(35, 65, 93, .25); }
-  .loading-resource-progress-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem .65rem; margin-bottom: .35rem; color: #d6e8fa; }
+  .loading-resource-heading:active { cursor: grabbing; }
+  .loading-resource-toggle {
+    display: grid;
+    place-items: center;
+    flex: 0 0 27px;
+    width: 27px;
+    height: 27px;
+    padding: 0;
+    border: 1px solid rgba(143, 190, 224, .35);
+    border-radius: 5px;
+    background: rgba(70, 105, 140, .2);
+    color: #dcecff;
+    font: 600 17px/1 ui-monospace, SFMono-Regular, Consolas, monospace;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  .loading-resource-toggle:hover { background: rgba(89, 145, 194, .3); }
+  .loading-resource-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+    padding: .65rem .75rem 1.25rem;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+  }
+  .loading-resource-progress { margin: 0 0 .6rem; padding: .5rem .6rem .6rem; border: 1px solid rgba(143, 190, 224, .25); border-radius: 5px; background: rgba(35, 65, 93, .25); }
+  .loading-resource-progress-meta { margin-bottom: .35rem; color: #d6e8fa; }
   .loading-resource-progress-meta strong { color: #fff; }
-  .loading-resource-progress-meta span { color: #afc7df; }
   .loading-resource-progress-track { width: 100%; height: 7px; overflow: hidden; border-radius: 99px; background: rgba(190, 214, 238, .2); }
   .loading-resource-progress-value { height: 100%; border-radius: inherit; background: linear-gradient(90deg, #5eb8ff, #8de2b0); transition: width .2s ease; }
   .loading-resource-item {
-    padding: .45rem 0;
+    padding: .5rem 0;
     border-bottom: 1px solid rgba(143, 190, 224, .17);
   }
-  .loading-resource-title strong { flex: 1 1 42%; overflow-wrap: anywhere; color: #fff; }
+  .loading-resource-title { display: flex; align-items: flex-start; gap: .5rem; }
+  .loading-resource-title strong { flex: 1 1 auto; overflow-wrap: anywhere; color: #fff; }
   .loading-resource-status { flex: 0 0 auto; color: #ffd779; }
   .is-success .loading-resource-status { color: #8de2b0; }
   .is-error .loading-resource-status { color: #ff7777; }
-  .loading-resource-attempt { color: #b7c8dd; }
   .loading-resource-url { margin-top: .18rem; color: #9bb5d2; overflow-wrap: anywhere; word-break: break-all; }
   .loading-resource-error { margin: .35rem 0 0; padding: .45rem; border-left: 2px solid #ff6969; background: rgba(255, 64, 64, .09); color: #ffb4b4; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; }
   .loading-resource-empty { padding: .6rem 0; color: #b7c8dd; }
   .loading-resource-fatal { margin-top: .55rem; padding: .6rem; border: 1px solid rgba(255, 96, 96, .7); border-radius: .35rem; background: rgba(95, 14, 18, .5); color: #ffc1c1; white-space: pre-wrap; overflow-wrap: anywhere; }
   .loading-resource-fatal-detail { margin: .35rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; }
   .loading-resource-exit { margin-top: .55rem; padding: .4rem .8rem; border: 1px solid rgba(255, 200, 200, .75); border-radius: .3rem; background: rgba(255, 255, 255, .12); color: #fff; cursor: pointer; }
+  .loading-resource-resize {
+    position: absolute;
+    right: 2px;
+    bottom: 2px;
+    z-index: 3;
+    width: 19px;
+    height: 19px;
+    border-radius: 0 0 6px 0;
+    background: linear-gradient(135deg, transparent 48%, rgba(157, 193, 222, .8) 49%, rgba(157, 193, 222, .8) 54%, transparent 55%), linear-gradient(135deg, transparent 64%, rgba(157, 193, 222, .8) 65%, rgba(157, 193, 222, .8) 70%, transparent 71%);
+    cursor: nwse-resize;
+    touch-action: none;
+  }
 }
 
 
@@ -1484,12 +1632,15 @@ $text-outline: -1px 0 black, 0 1px black, 1px 0 black, 0 -1px black;
     top: max(.45rem, env(safe-area-inset-top));
     left: max(.45rem, env(safe-area-inset-left));
     width: min(74vw, 520px);
+    height: min(55vh, 520px);
+    min-width: min(240px, calc(100% - .9rem));
     max-width: calc(100% - .9rem);
-    max-height: 55vh;
-    padding: .55rem .65rem;
+    max-height: calc(100% - .9rem);
     font-size: 10px;
   }
-  .loading-container .loading-resource-heading { margin: -.55rem -.65rem .35rem; padding: .5rem .65rem; }
+  .loading-container .loading-resource-heading { min-height: 36px; padding: .45rem .6rem; }
+  .loading-container .loading-resource-body { padding: .55rem .6rem 1.15rem; }
+  .loading-container .loading-resource-panel.is-collapsed { height: auto; }
 }
 
 .absolute-container {
