@@ -1,0 +1,853 @@
+{
+  "format": "BA-MEMORYPACK-JSON-SCHEMA",
+  "formatVersion": 2,
+  "directories": {
+    "ScenarioScript": {
+      "type": "object",
+      "fields": [
+        {
+          "name": "GroupId",
+          "schema": {
+            "type": "int32"
+          },
+          "optional": false
+        },
+        {
+          "name": "translator",
+          "schema": {
+            "type": "string"
+          },
+          "optional": false
+        },
+        {
+          "name": "content",
+          "schema": {
+            "type": "array",
+            "item": {
+              "type": "object",
+              "fields": [
+                {
+                  "name": "GroupId",
+                  "schema": {
+                    "type": "int32"
+                  },
+                  "optional": false
+                },
+                {
+                  "name": "SelectionGroup",
+                  "schema": {
+                    "type": "int32"
+                  },
+                  "optional": false
+                },
+                {
+                  "name": "BGMId",
+                  "schema": {
+                    "type": "int32"
+                  },
+                  "optional": false
+                },
+                {
+                  "name": "Sound",
+                  "schema": {
+                    "type": "string"
+                  },
+                  "optional": false
+                },
+                {
+                  "name": "Transition",
+                  "schema": {
+                    "type": "int64"
+                  },
+                  "optional": false
+                },
+                {
+                  "name": "BGName",
+                  "schema": {
+                    "type": "int64"
+                  },
+                  "optional": false
+                },
+                {
+                  "name": "BGEffect",
+                  "schema": {
+                    "type": "int64"
+                  },
+                  "optional": false
+                },
+                {
+                  "name": "PopupFileName",
+                  "schema": {
+                    "type": "string"
+                  },
+                  "optional": false
+                },
+                {
+                  "name": "ScriptKr",
+                  "schema": {
+                    "type": "string"
+                  },
+                  "optional": false
+                },
+                {
+                  "name": "TextJp",
+                  "schema": {
+                    "type": "string"
+                  },
+                  "optional": false
+                },
+                {
+                  "name": "TextCn",
+                  "schema": {
+                    "type": "string"
+                  },
+                  "optional": false
+                },
+                {
+                  "name": "TextTh",
+                  "schema": {
+                    "type": "string"
+                  },
+                  "optional": false
+                },
+                {
+                  "name": "TextTw",
+                  "schema": {
+                    "type": "string"
+                  },
+                  "optional": false
+                },
+                {
+                  "name": "TextEn",
+                  "schema": {
+                    "type": "string"
+                  },
+                  "optional": false
+                },
+                {
+                  "name": "VoiceJp",
+                  "schema": {
+                    "type": "string"
+                  },
+                  "optional": false
+                },
+                {
+                  "name": "VoiceCn",
+                  "schema": {
+                    "type": "string"
+                  },
+                  "optional": false
+                },
+                {
+                  "name": "VoiceKr",
+                  "schema": {
+                    "type": "string"
+                  },
+                  "optional": false
+                },
+                {
+                  "name": "TeenMode",
+                  "schema": {
+                    "type": "bool"
+                  },
+                  "optional": true
+                }
+              ]
+            }
+          },
+          "optional": false
+        }
+      ]
+    }
+  },
+  "files": {
+    "BGMExcel.json": {
+      "type": "array",
+      "item": {
+        "type": "object",
+        "fields": [
+          {
+            "name": "Id",
+            "schema": {
+              "type": "int32"
+            },
+            "optional": false
+          },
+          {
+            "name": "Nation",
+            "schema": {
+              "type": "array",
+              "item": {
+                "type": "string"
+              }
+            },
+            "optional": false
+          },
+          {
+            "name": "Path",
+            "schema": {
+              "type": "array",
+              "item": {
+                "type": "string"
+              }
+            },
+            "optional": false
+          },
+          {
+            "name": "Volume",
+            "schema": {
+              "type": "array",
+              "item": {
+                "type": "float64"
+              }
+            },
+            "optional": false
+          },
+          {
+            "name": "LoopStartTime",
+            "schema": {
+              "type": "array",
+              "item": {
+                "type": "float64"
+              }
+            },
+            "optional": false
+          },
+          {
+            "name": "LoopEndTime",
+            "schema": {
+              "type": "array",
+              "item": {
+                "type": "float64"
+              }
+            },
+            "optional": false
+          },
+          {
+            "name": "LoopTranstionTime",
+            "schema": {
+              "type": "array",
+              "item": {
+                "type": "float64"
+              }
+            },
+            "optional": false
+          },
+          {
+            "name": "LoopOffsetTime",
+            "schema": {
+              "type": "array",
+              "item": {
+                "type": "float64"
+              }
+            },
+            "optional": false
+          }
+        ]
+      }
+    },
+    "CostumeExcel.json": {
+      "type": "array",
+      "item": {
+        "type": "object",
+        "fields": [
+          {
+            "name": "CostumeGroupId",
+            "schema": {
+              "type": "int32"
+            },
+            "optional": false
+          },
+          {
+            "name": "DevName",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "SpineResourceName",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "CampaignCompleteAnimationName",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "CampaignFailAnimationName",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "CollectionTexturePath",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "CollectionBGTexturePath",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "School",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "Club",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "NameKr",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "NameJp",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "NameCn",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "NameTw",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "NameEn",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          }
+        ]
+      }
+    },
+    "LocalizeExcel.json": {
+      "type": "array",
+      "item": {
+        "type": "object",
+        "fields": [
+          {
+            "name": "Key",
+            "schema": {
+              "type": "int64"
+            },
+            "optional": false
+          },
+          {
+            "name": "Kr",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "Jp",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "Th",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "Tw",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "En",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "Cn",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          }
+        ]
+      }
+    },
+    "ScenarioBGEffectExcel.json": {
+      "type": "array",
+      "item": {
+        "type": "object",
+        "fields": [
+          {
+            "name": "Name",
+            "schema": {
+              "type": "int64"
+            },
+            "optional": false
+          },
+          {
+            "name": "Effect",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "Effect2",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "Scroll",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "ScrollTime",
+            "schema": {
+              "type": "int32"
+            },
+            "optional": false
+          },
+          {
+            "name": "ScrollFrom",
+            "schema": {
+              "type": "int32"
+            },
+            "optional": false
+          },
+          {
+            "name": "ScrollTo",
+            "schema": {
+              "type": "int32"
+            },
+            "optional": false
+          }
+        ]
+      }
+    },
+    "ScenarioBGNameExcel.json": {
+      "type": "array",
+      "item": {
+        "type": "object",
+        "fields": [
+          {
+            "name": "Name",
+            "schema": {
+              "type": "int64"
+            },
+            "optional": false
+          },
+          {
+            "name": "ProductionStep",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "BGFileName",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "BGType",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "AnimationRoot",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "AnimationName",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "SpineScale",
+            "schema": {
+              "type": "float64"
+            },
+            "optional": false
+          },
+          {
+            "name": "SpineLocalPosX",
+            "schema": {
+              "type": "int32"
+            },
+            "optional": false
+          },
+          {
+            "name": "SpineLocalPosY",
+            "schema": {
+              "type": "int32"
+            },
+            "optional": false
+          }
+        ]
+      }
+    },
+    "ScenarioCharacterEmotionExcel.json": {
+      "type": "array",
+      "item": {
+        "type": "object",
+        "fields": [
+          {
+            "name": "EmoticonName",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "Name",
+            "schema": {
+              "type": "int64"
+            },
+            "optional": false
+          }
+        ]
+      }
+    },
+    "ScenarioCharacterNameExcel.json": {
+      "type": "array",
+      "item": {
+        "type": "object",
+        "fields": [
+          {
+            "name": "CharacterName",
+            "schema": {
+              "type": "int64"
+            },
+            "optional": false
+          },
+          {
+            "name": "ProductionStep",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "NameKR",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "NicknameKR",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "NameJP",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "NicknameJP",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "NameCN",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "NicknameCN",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "NameTH",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "NicknameTH",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "NameTW",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "NicknameTW",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "NameEN",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "NicknameEN",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "Shape",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "SpinePrefabName",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "SmallPortrait",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          }
+        ]
+      }
+    },
+    "ScenarioModeDigestExcel.json": {
+      "type": "array",
+      "item": {
+        "type": "object",
+        "fields": [
+          {
+            "name": "Id",
+            "schema": {
+              "type": "int32"
+            },
+            "optional": false
+          },
+          {
+            "name": "Series",
+            "schema": {
+              "type": "int32"
+            },
+            "optional": false
+          },
+          {
+            "name": "Order",
+            "schema": {
+              "type": "int32"
+            },
+            "optional": false
+          },
+          {
+            "name": "ImagePath",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "VideoId",
+            "schema": {
+              "type": "int32"
+            },
+            "optional": false
+          },
+          {
+            "name": "LocalizeEtcId",
+            "schema": {
+              "type": "int64"
+            },
+            "optional": false
+          }
+        ]
+      }
+    },
+    "ScenarioTransitionExcel.json": {
+      "type": "array",
+      "item": {
+        "type": "object",
+        "fields": [
+          {
+            "name": "Name",
+            "schema": {
+              "type": "int64"
+            },
+            "optional": false
+          },
+          {
+            "name": "TransitionOut",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "TransitionOutDuration",
+            "schema": {
+              "type": "int32"
+            },
+            "optional": false
+          },
+          {
+            "name": "TransitionOutResource",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "TransitionIn",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "TransitionInDuration",
+            "schema": {
+              "type": "int32"
+            },
+            "optional": false
+          },
+          {
+            "name": "TransitionInResource",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          }
+        ]
+      }
+    },
+    "VideoExcel.json": {
+      "type": "array",
+      "item": {
+        "type": "object",
+        "fields": [
+          {
+            "name": "Id",
+            "schema": {
+              "type": "int32"
+            },
+            "optional": false
+          },
+          {
+            "name": "Nation",
+            "schema": {
+              "type": "array",
+              "item": {
+                "type": "string"
+              }
+            },
+            "optional": false
+          },
+          {
+            "name": "VideoPath",
+            "schema": {
+              "type": "array",
+              "item": {
+                "type": "string"
+              }
+            },
+            "optional": false
+          },
+          {
+            "name": "SoundPath",
+            "schema": {
+              "type": "array",
+              "item": {
+                "type": "string"
+              }
+            },
+            "optional": false
+          },
+          {
+            "name": "SoundVolume",
+            "schema": {
+              "type": "array",
+              "item": {
+                "type": "float64"
+              }
+            },
+            "optional": false
+          }
+        ]
+      }
+    }
+  },
+  "schemaHash": "1baedaa3eeaaa50aa80903c3ab08071b1a4edc59d9a4ab6917ca55f2395f977d"
+}
