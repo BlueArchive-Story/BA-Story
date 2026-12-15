@@ -7,11 +7,7 @@ const activeTimelines = new Map<gsap.core.Timeline, SkipCategory | undefined>();
 let skipRequested = false;
 
 function isSkippableCategory(category?: SkipCategory) {
-  return (
-    category === "emotion" ||
-    category === "characterAction" ||
-    category === "characterMovement"
-  );
+  return category === "emotion" || category === "characterAction";
 }
 
 export function resetCharacterAnimationSkip() {

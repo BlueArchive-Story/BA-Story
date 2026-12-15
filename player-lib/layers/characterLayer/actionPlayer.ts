@@ -475,9 +475,14 @@ function moveTo(instance: CharacterEffectInstance, position: number) {
   const movePos = calcSpineStagePosition(instance.instance, position);
   const tl = gsap.timeline();
   const distance = Math.abs(instance.instance.x - movePos.x);
-  const duration = distance / moveSpeedPx();
+  const screenWidth = usePlayerStore().app.screen.width;
+  const duration = distance === 0 ? 0 : Math.max(1.2, (distance / screenWidth) * 4);
   instance.position = position;
-  return tl.to(instance.instance, { pixi: { x: movePos.x }, duration });
+  return tl.to(instance.instance, {
+    pixi: { x: movePos.x },
+    duration,
+    ease: "power3.inOut",
+  });
 }
 
 /**
