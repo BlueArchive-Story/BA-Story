@@ -1015,6 +1015,7 @@ $text-outline: -1px 0 black, 0 1px black, 1px 0 black, 0 -1px black;
 }
 
 .dialog {
+  --speaker-info-offset-y: 8px;
   position: absolute;
   bottom: 0;
   z-index: $text-layer-z-index + $dialog-z-index;
@@ -1033,6 +1034,9 @@ $text-outline: -1px 0 black, 0 1px black, 1px 0 black, 0 -1px black;
     width: 100%;
     height: 100%;
     text-shadow: 0 0 3px rgba(42, 55, 78, 1); /* FIXME: text outer stroke */
+    > .title {
+      transform: translateY(var(--speaker-info-offset-y));
+    }
     .name {
       align-self: flex-end;
       color: white;
