@@ -1,75 +1,213 @@
 export const SCHOOL_CLUB_TEXTS = {
-    School: {
-        Abydos: { Cn: "阿拜多斯", Tw: "阿拜多斯", Kr: "아비도스", Jp: "アビドス", En: "Abydos", Th: "อะบิดอส", Key: 3183159191,},
-        Arius: { Cn: "阿里乌斯", Tw: "奧利斯", Kr: "아리우스", Jp: "アリウス", En: "Arius", Th: "อาเรียส", Key: 258195653,},
-        ETC: { Cn: "其他", Tw: "其他", Kr: "기타", Jp: "その他", En: "Misc.", Th: "อื่นๆ", Key: 3861396562,},
-        Gehenna: { Cn: "格黑娜", Tw: "格黑娜", Kr: "게헨나", Jp: "ゲヘナ", En: "Gehenna", Th: "เกเฮนน่า", Key: 946773284,},
-        Highlander: { Cn: "海兰德", Tw: "高地人", Kr: "하이랜더", Jp: "ハイランダー", En: "Highlander", Th: "ไฮแลนเดอร์", Key: 4131027975,},
-        Hyakkiyako: { Cn: "百鬼夜行", Tw: "百鬼夜行", Kr: "백귀야행", Jp: "百鬼夜行", En: "Hyakkiyako", Th: "เฮียกคิยาโค", Key: 2720043459,},
-        Millennium: { Cn: "千禧年", Tw: "千年", Kr: "밀레니엄", Jp: "ミレニアム", En: "Millennium", Th: "มิลเลเนียม", Key: 3228899498,},
-        Odyssey: { Cn: "奥德赛", Tw: "", Kr: "오디세이아", Jp: "オデュッセイア", En: "", Th: "", Key: 2329615260,},
-        RedWinter: { Cn: "红冬", Tw: "赤冬", Kr: "붉은겨울", Jp: "レッドウィンター", En: "Red Winter", Th: "เรดวินเทอร์", Key: 3681747497,},
-        SRT: { Cn: "SRT", Tw: "SRT", Kr: "SRT", Jp: "SRT", En: "SRT", Th: "SRT", Key: 3227477377,},
-        Sakugawa: { Cn: "栅川中学", Tw: "柵川中學", Kr: "사쿠가와 중학교", Jp: "柵川中学", En: "Sakugawa Middle School", Th: "โรงเรียนมัธยมต้นซาคุงาวะ", Key: 3559379103},
-        Shanhaijing: { Cn: "山海经", Tw: "山海經", Kr: "산해경", Jp: "山海経", En: "Shanhaijing", Th: "ซานไห่จิง", Key: 1277441378,},
-        Tokiwadai: { Cn: "常盘台中学", Tw: "常盤台中學", Kr: "토키와다이 중학교", Jp: "常盤台中学", En: "Tokiwadai Middle School", Th: "โรงเรียนมัธยมต้นโทคิวะได", Key: 2447666141},
-        Trinity: { Cn: "圣三一", Tw: "三一", Kr: "트리니티", Jp: "トリニティ", En: "Trinity", Th: "ทรีนิตี้", Key: 2343797374,},
-        Valkyrie: { Cn: "瓦尔基里", Tw: "女武神", Kr: "발키리", Jp: "ヴァルキューレ", En: "Valkyrie", Th: "วัลคิรี่", Key: 1313333861,},
-        WildHunt: { Cn: "狂猎艺术学院", Tw: "狂獵", Kr: "와일드헌트", Jp: "ワイルドハント", En: "Wildhunt", Th: "ไวลด์ฮันต์", Key: 2785856802}
+  "School": {
+    "Abydos": {
+      "Key": 3183159191
     },
-    Club: {
-        AbydosStudentCouncil: { Cn: "阿拜多斯学生会", Tw: "阿拜多斯學生會", Kr: "아비도스 학생회", Jp: "アビドス生徒会", En: "Abydos Student Council", Th: "สภานักเรียนอะบิดอส", Key: 239447011},
-        AriusSqud: { Cn: "阿里乌斯战术小队", Tw: "奧利斯小隊", Kr: "아리우스 스쿼드", Jp: "アリウススクワッド", En: "Arius Squad", Th: "สควอดของอาเรียส", Key: 1856328608},
-        BlackTortoisePromenade: { Cn: "玄武商会", Tw: "玄武商會", Kr: "현무상회", Jp: "玄武商会", En: "Black Tortoise Promenade", Th: "ย่านการค้าเทพเต่าดำ", Key: 2522104341},
-        BookClub: { Cn: "图书管理部", Tw: "圖書委員會", Kr: "도서부", Jp: "図書委員会", En: "Library Committee", Th: "ชมรมอ่านหนังสือ", Key: 475852969},
-        CentralControlCenter: { Cn: "CCC", Tw: "CCC", Kr: "CCC", Jp: "CCC", En: "CCC", Th: "CCC", Key: 4089340004},
-        Class183: { Cn: "183号特别班", Tw: "", Kr: "183호 특별반", Jp: "183号特別クラス", En: "", Th: "", Key: 3383086526},
-        Class227: { Cn: "227号特别班", Tw: "227號特別班", Kr: "227호 특별반", Jp: "227号特別クラス", En: "Spec Ops No. 227", Th: "ห้องพิเศษ 227", Key: 1601558005},
-        CleanNClearing: { Cn: "C&C", Tw: "Cleaning&Clearing", Kr: "Cleaning&Clearing", Jp: "Cleaning&Clearing", En: "Cleaning & Clearing", Th: "C&C", Key: 3046912603},
-        Countermeasure: { Cn: "对策委员会", Tw: "對策委員會", Kr: "대책위원회", Jp: "対策委員会", En: "Foreclosure Task Force", Th: "คณะกรรมการแผนงาน", Key: 3192151255,},
-        DivingClub: { Cn: "潜水部", Tw: "", Kr: "다이빙부", Jp: "ダイビング部", En: "", Th: "", Key: 2536486433},
-        Emergentology: { Cn: "超自然现象调查部", Tw: "特異現象搜查部", Kr: "초현상특무부", Jp: "特異現象捜査部", En: "Super Phenomenon Task Force", Th: "ชมรมปรากฏการณ์ลี้ลับ", Key: 3255143589},
-        EmptyClub: { Cn: "无", Tw: "無", Kr: "없음", Jp: "なし", En: "None", Th: "ไม่มี", Key: 405798397,},
-        Endanbou: { Cn: "炼丹研究会", Tw: "鍊丹術研究會", Kr: "연단방", Jp: "錬丹術研究会", En: "Eastern Alchemy Society", Th: "ชมรมวิจัยศาสตร์การปรุงยา", Key: 221007527},
-        Engineer: { Cn: "工程部", Tw: "工程師部", Kr: "엔지니어부", Jp: "エンジニア部", En: "Engineering Department", Th: "ชมรมวิศวกรรม", Key: 3688098515,},
-        FoodService: { Cn: "供餐部", Tw: "供餐部", Kr: "급식부", Jp: "급식부", En: "School Lunch Club", Th: "ชมรมโภชนาการ", Key: 51292145},
-        FoxSquad: { Cn: "FOX小队", Tw: "FOX小隊", Kr: "FOX 소대", Jp: "FOX小隊", En: "FOX Squad", Th: "กองทหาร FOX", Key: 2824074772},
-        FreeTradeCartel: { Cn: "特殊交易部（第5宿舍402号室）", Tw: "特殊交易部（第5宿402號室）", Kr: "특수교역부 (5동 402호)", Jp: "特殊交易部（第5寮402号室）", En: "Free Trade Cartel (Dormitory 5, Unit 402)", Th: "ชมรมการค้าพิเศษ (หอพัก 5 ห้อง 402)", Key: 1795651544},
-        FreightLogisticsDepartment: { Cn: "货物输送管理部", Tw: "貨物輸送管理部", Kr: "화물운송관리부", Jp: "貨物輸送管理部", En: "Freight Logistics Department", Th: "ฝ่ายบริหารการขนส่งสินค้า", Key: 3872876038},
-        Fuuki: { Cn: "风纪委员会", Tw: "風紀委員會", Kr: "선도부", Jp: "風紀委員会", En: "Prefect Team", Th: "คณะกรรมการวินัย", Key: 1510040336,},
-        GameDev: { Cn: "游戏开发部", Tw: "遊戲開發部", Kr: "게임개발부", Jp: "ゲーム開発部", En: "Game Development Department", Th: "ชมรมพัฒนาเกม", Key: 3286973941,},
-        Genryumon: { Cn: "玄龙门", Tw: "玄龍門", Kr: "현룡문", Jp: "玄龍門", En: "Genryumon", Th: "มังกรดำ", Key: 2697079690,},
-        GourmetClub: { Cn: "美食研究会", Tw: "美食研究會", Kr: "미식연구회", Jp: "美食研究会", En: "Gourmet Research Society", Th: "ชมรมชิมอาหาร", Key: 1165348987,},
-        HotSpringsDepartment: { Cn: "温泉开发部", Tw: "溫泉開發部", Kr: "온천개발부", Jp: "温泉開発部", En: "Hot Springs Department", Th: "ชมรมพัฒนาออนเซ็น", Key: 3551973946,},
-        HoukagoDessert: { Cn: "甜点部", Tw: "放學後的甜點部", Kr: "방과후 디저트부", Jp: "放課後スイーツ部", En: "After-School Sweets Club", Th: "ชมรมของหวานหลังเลิกเรียน", Key: 3478558676,},
-        Hyakkayouran: { Cn: "百花缭乱纠纷调解委员会", Tw: "百花繚亂紛爭調停委員會", Kr: "백화요란 분쟁조정위원회", Jp: "百花繚乱紛争調停委員会", En: "Hyakkaryouran Resolution Council", Th: "คณะไกล่เกลี่ยข้อพิพาท เฮียกกะเรียวรัน", Key: 4136403277},
-        Justice: { Cn: "正义实现部", Tw: "實現正義部", Kr: "정의실현부", Jp: "正義実現委員会", En: "Justice Task Force", Th: "ชมรมทวงความยุติธรรม", Key: 807342657,},
-        KnightsHospitaller: { Cn: "救护骑士团", Tw: "救護騎士團", Kr: "구호기사단", Jp: "救護騎士団", En: "Remedial Knights", Th: "ชมรมอัศวินบรรเทาทุกข์", Key: 2297258644,},
-        KnowledgeLiberationFront: { Cn: "知识解放战线", Tw: "知識解放戰線", Kr: "지식해방전선", Jp: "知識解放戦線", En: "Knowledge Liberation Front", Th: "ชมรมแนวร่วมปลดปล่อยความรู้", Key: 4105550656},
-        Kohshinjo68: { Cn: "便利屋68", Tw: "便利屋68", Kr: "흥신소 68", Jp: "便利屋68", En: "Problem Solver 68", Th: "หน่วยรับจ้างสารพัด 68", Key: 2473308179,},
-        LaborParty: { Cn: "工务部", Tw: "工務部", Kr: "용역부", Jp: "工務部", En: "Labor Party", Th: "ชมรมผู้รับจ้าง", Key: 3807444412},
-        MatsuriOffice: { Cn: "庆典运营管理部", Tw: "節慶營運管理部", Kr: "마츠리운영관리부", Jp: "お祭り運営委員会", En: "Festival Operations Department", Th: "ชมรมจัดงานเทศกาล", Key: 1598795478},
-        Meihuayuan: { Cn: "梅花园", Tw: "梅花園", Kr: "매화원", Jp: "梅花園", En: "Plum Blossom Garden", Th: "สวนต้นบ๊วย", Key: 542709158,},
-        NicomediasTroop: { Cn: "Nicomedia中队", Tw: "尼科米底亞部隊", Kr: "니코메디아 트룹", Jp: "ニコメディアトゥループ", En: "Nicomedia's Troop", Th: "กองกำลังนิโคมีเดีย", Key: 3428873478},
-        NinpoKenkyubu: { Cn: "忍术研究部", Tw: "忍術研究部", Kr: "인법연구부", Jp: "忍術研究部", En: "Ninjutsu Research Club", Th: "ชมรมวิจัยศาสตร์นินจา", Key: 4113604176},
-        OccultClub: { Cn: "超自然现象调查部", Tw: "特異現象搜查部", Kr: "초현상특무부", Jp: "特異現象捜査部", En: "Super Phenomenon Task Force", Th: "ชมรมปรากฏการณ์ลี้ลับ", Key: 3255143589},
-        Onmyobu: { Cn: "阴阳部", Tw: "陰陽部", Kr: "음양부", Jp: "陰陽部", En: "Yin-Yang Club", Th: "ชมรมหยินหยาง", Key: 3488335082,},
-        PandemoniumSociety: { Cn: "万魔殿", Tw: "", Kr: "만마전", Jp: "万魔殿", En: "", Th: "", Key: 1546603722,},
-        PublicPeaceBureau: { Cn: "公共安全局", Tw: "公安局", Kr: "공안국", Jp: "公安局", En: "Public Peace Bureau", Th: "กรมความมั่นคงสาธารณะ", Key: 1099365500},
-        PublishingDepartment: { Cn: "出版部", Tw: "出版部", Kr: "출판부", Jp: "出版部", En: "Publishing Department", Th: "ชมรมสื่อสิ่งพิมพ์", Key: 3517759164},
-        RabbitPlatoon: { Cn: "RABBIT小队", Tw: "RABBIT小隊", Kr: "RABBIT 소대", Jp: "RABBIT小隊", En: "RABBIT Squad", Th: "กองทหาร RABBIT", Key: 2734594077,},
-        RedwinterSecretary: { Cn: "红冬事务局", Tw: "赤冬事務局", Kr: "붉은겨울 사무국", Jp: "レッドウィンター事務局", En: "Red Winter Office", Th: "สำนักเลขาธิการเรดวินเทอร์", Key: 814005695,},
-        RemedialClass: { Cn: "补习部", Tw: "", Kr: "보충수업부", Jp: "補習授業部", En: "", Th: "", Key: 2741587291,},
-        SPTF: { Cn: "神秘学研究会", Tw: "", Kr: "오컬트 연구회", Jp: "オカルト研究会", En: "", Th: "", Key: 155334161},
-        ShinySparkleSociety: { Cn: "亮闪闪部", Tw: "閃亮亮部", Kr: "반짝반짝부", Jp: "キラキラ部", En: "Twinkle Twinkle Club", Th: "ชมรมเปล่งประกาย", Key: 855669332},
-        Shugyobu: { Cn: "修行部", Tw: "修行部", Kr: "수행부", Jp: "修行部", En: "Inner Discipline Club", Th: "ชมรมฝึกฝน", Key: 4030183534,},
-        SisterHood: { Cn: "修女会", Tw: "修女會", Kr: "시스터후드", Jp: "シスターフッド", En: "The Sisterhood", Th: "ชมรมซิสเตอร์", Key: 48146678,},
-        TeaParty: { Cn: "茶话会", Tw: "茶會", Kr: "티파티", Jp: "ティーパーティー", En: "Tea Party", Th: "สภาน้ำชา", Key: 1961436132,},
-        TheSeminar: { Cn: "研讨会", Tw: "研討會", Kr: "세미나", Jp: "セミナー", En: "Seminar", Th: "เซมิน่า", Key: 994952503,},
-        TrainingClub: { Cn: "健身部", Tw: "訓練部", Kr: "트레이닝부", Jp: "トレーニング部", En: "Athletics Training Club", Th: "ชมรมออกกำลังกาย", Key: 2933916540,},
-        TrinityVigilance: { Cn: "圣三一自警团", Tw: "三一自衛隊", Kr: "트리니티 자경단", Jp: "トリニティ自警団", En: "Trinity's Vigilante Crew", Th: "กลุ่มรักษาความสงบแห่งทรีนิตี้", Key: 276390250},
-        Veritas: { Cn: "真理社", Tw: "貝里塔斯", Kr: "베리타스", Jp: "ヴェリタス", En: "Veritas", Th: "เวอริทัส", Key: 2990854926,},
-        anzenkyoku: { Cn: "公共安全局", Tw: "公安局", Kr: "공안국", Jp: "公安局", En: "Public Peace Bureau", Th: "กรมความมั่นคงสาธารณะ", Key: 1099365500}
+    "Arius": {
+      "Key": 258195653
     },
-    None: { Cn: "无", Tw: "無", Kr: "없음", Jp: "なし", En: "None", Th: "ไม่มี", Key: 405798397,}
+    "ETC": {
+      "Key": 3861396562
+    },
+    "Gehenna": {
+      "Key": 946773284
+    },
+    "Highlander": {
+      "Key": 4131027975
+    },
+    "Hyakkiyako": {
+      "Key": 2720043459
+    },
+    "Millennium": {
+      "Key": 3228899498
+    },
+    "Odyssey": {
+      "Key": 2329615260
+    },
+    "RedWinter": {
+      "Key": 3681747497
+    },
+    "SRT": {
+      "Key": 3227477377
+    },
+    "Sakugawa": {
+      "Key": 3559379103
+    },
+    "Shanhaijing": {
+      "Key": 1277441378
+    },
+    "Tokiwadai": {
+      "Key": 2447666141
+    },
+    "Trinity": {
+      "Key": 2343797374
+    },
+    "Valkyrie": {
+      "Key": 1313333861
+    },
+    "WildHunt": {
+      "Key": 2785856802
+    }
+  },
+  "Club": {
+    "AbydosStudentCouncil": {
+      "Key": 239447011
+    },
+    "AriusSqud": {
+      "Key": 1856328608
+    },
+    "BlackTortoisePromenade": {
+      "Key": 2522104341
+    },
+    "BookClub": {
+      "Key": 475852969
+    },
+    "CentralControlCenter": {
+      "Key": 4089340004
+    },
+    "Class183": {
+      "Key": 3383086526
+    },
+    "Class227": {
+      "Key": 1601558005
+    },
+    "CleanNClearing": {
+      "Key": 3046912603
+    },
+    "Countermeasure": {
+      "Key": 3192151255
+    },
+    "DivingClub": {
+      "Key": 2536486433
+    },
+    "Emergentology": {
+      "Key": 3255143589
+    },
+    "EmptyClub": {
+      "Key": 405798397
+    },
+    "Endanbou": {
+      "Key": 221007527
+    },
+    "Engineer": {
+      "Key": 3688098515
+    },
+    "FoodService": {
+      "Key": 51292145
+    },
+    "FoxSquad": {
+      "Key": 2824074772
+    },
+    "FreeTradeCartel": {
+      "Key": 1795651544
+    },
+    "FreightLogisticsDepartment": {
+      "Key": 3872876038
+    },
+    "Fuuki": {
+      "Key": 1510040336
+    },
+    "GameDev": {
+      "Key": 3286973941
+    },
+    "Genryumon": {
+      "Key": 2697079690
+    },
+    "GourmetClub": {
+      "Key": 1165348987
+    },
+    "HotSpringsDepartment": {
+      "Key": 3551973946
+    },
+    "HoukagoDessert": {
+      "Key": 3478558676
+    },
+    "Hyakkayouran": {
+      "Key": 4136403277
+    },
+    "Justice": {
+      "Key": 807342657
+    },
+    "KnightsHospitaller": {
+      "Key": 2297258644
+    },
+    "KnowledgeLiberationFront": {
+      "Key": 4105550656
+    },
+    "Kohshinjo68": {
+      "Key": 2473308179
+    },
+    "LaborParty": {
+      "Key": 3807444412
+    },
+    "MatsuriOffice": {
+      "Key": 1598795478
+    },
+    "Meihuayuan": {
+      "Key": 542709158
+    },
+    "NicomediasTroop": {
+      "Key": 3428873478
+    },
+    "NinpoKenkyubu": {
+      "Key": 4113604176
+    },
+    "OccultClub": {
+      "Key": 3255143589
+    },
+    "Onmyobu": {
+      "Key": 3488335082
+    },
+    "PandemoniumSociety": {
+      "Key": 1546603722
+    },
+    "PublicPeaceBureau": {
+      "Key": 1099365500
+    },
+    "PublishingDepartment": {
+      "Key": 3517759164
+    },
+    "RabbitPlatoon": {
+      "Key": 2734594077
+    },
+    "RedwinterSecretary": {
+      "Key": 814005695
+    },
+    "RemedialClass": {
+      "Key": 2741587291
+    },
+    "SPTF": {
+      "Key": 155334161
+    },
+    "ShinySparkleSociety": {
+      "Key": 855669332
+    },
+    "Shugyobu": {
+      "Key": 4030183534
+    },
+    "SisterHood": {
+      "Key": 48146678
+    },
+    "TeaParty": {
+      "Key": 1961436132
+    },
+    "TheSeminar": {
+      "Key": 994952503
+    },
+    "TrainingClub": {
+      "Key": 2933916540
+    },
+    "TrinityVigilance": {
+      "Key": 276390250
+    },
+    "Veritas": {
+      "Key": 2990854926
+    },
+    "anzenkyoku": {
+      "Key": 1099365500
+    }
+  },
+  "None": {
+    "Key": 405798397
+  }
 };

@@ -1,4 +1,5 @@
 import { getResourcesUrl } from "../../shared/utils.ts";
+import { getLocalizedText } from "../../shared/texts.js";
 import { CLUB_STORY_TEXTS, CLUB_STORY_EPISODES } from "../../shared/texts/clubtexts.js";
 
 export const CLUB_STORY_PAGES = [
@@ -50,26 +51,23 @@ export const CLUB_STORY_PAGES = [
 );
 export function getClubStoryPage(pageIndex, language = "cn") {
     const page = CLUB_STORY_PAGES[pageIndex] || CLUB_STORY_PAGES[0];
-    return page.stories.map(
-        (story) => {
-            const localized = CLUB_STORY_TEXTS[story.id] || CLUB_STORY_TEXTS.gourmet;
-            const text = localized[language] || localized.cn;
-            const episodeEntries = CLUB_STORY_EPISODES[story.id];
-            const episodes = episodeEntries ? episodeEntries.map((episode) => ({
-                id: episode.id,
-                number: episode.number,
-                key: episode.key,
-                descriptionKey: episode.descriptionKey,
-                GroupId: episode.GroupId,
-                title: episode.title[language] || episode.title.cn,
-                description: episode.description[language] || episode.description.cn
-            })) : undefined;
-            return {
-                ...story,
-                ...(episodes ? { episodes } : {}),
-                title: text[0],
-                description: text[1]
-            };
-        }
-    );
+    return page.stories.map(story => {
+        const localized = CLUB_STORY_TEXTS[story.id] || CLUB_STORY_TEXTS.gourmet;
+        const episodeEntries = CLUB_STORY_EPISODES[story.id];
+        const episodes = episodeEntries ? episodeEntries.map(episode => ({
+            id: episode.id,
+            number: episode.number,
+            key: episode.key,
+            descriptionKey: episode.descriptionKey,
+            GroupId: episode.GroupId,
+            title: getLocalizedText(episode.key, language),
+            description: getLocalizedText(episode.descriptionKey, language)
+        })) : undefined;
+        return {
+            ...story,
+            ...(episodes ? { episodes } : {}),
+            title: getLocalizedText(localized.key, language),
+            description: getLocalizedText(localized.descriptionKey, language)
+        };
+    });
 }

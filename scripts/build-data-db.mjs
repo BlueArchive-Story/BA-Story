@@ -1,114 +1,79 @@
 #!/usr/bin/env node
-import { readdir, readFile, mkdir, writeFile, stat } from "node:fs/promises";
-import { resolve, relative, sep } from "node:path";
-import { createHash, randomBytes, createCipheriv } from "node:crypto";
-import { gzipSync, constants as zlibConstants } from "node:zlib";
+import { readFile, mkdir, writeFile, rm } from "node:fs/promises";
+import { resolve, sep } from "node:path";
+import { createHash } from "node:crypto";
+import { brotliCompressSync, gzipSync, constants as zlibConstants } from "node:zlib";
+import { spawnSync } from "node:child_process";
 
-const MAGIC = Buffer.from("BASTDB01", "ascii");
-const FORMAT = "BA-STORY-DATA-DB";
-const FORMAT_VERSION = 1;
-const FLAG_GZIP = 1;
-const FLAG_AES_GCM = 2;
+const MAGIC = Buffer.from("BASTDB03", "ascii");
+const SCRIPT = resolve(import.meta.dirname, "build-memorypack-data.py");
+const SCHEMA_OUTPUT = resolve(import.meta.dirname, "../shared/data/memorypack-structures.json");
+const COMPRESSION_GZIP = 1;
+const COMPRESSION_BROTLI = 2;
 
 function usage() {
-  console.error("用法：node scripts/build-data-db.mjs <data-source-dir> <output-data-dir> [--no-encryption]");
+  console.error("用法：node scripts/build-data-db.mjs <data-source-dir> <output-data-dir> [--brotli-quality=10|11]");
   console.error("示例：node scripts/build-data-db.mjs ./data ./deploy/data");
   process.exit(1);
 }
 
-function normalizeRelativePath(value) {
-  return value.split(sep).join("/").replace(/^\/+/, "");
+function runPython(sourceDir, outputFile) {
+  const python = process.env.BA_PYTHON || (process.platform === "win32" ? "python" : "python3");
+  const result = spawnSync(python, [SCRIPT, sourceDir, outputFile, SCHEMA_OUTPUT], { encoding: "utf8" });
+  if (result.error) throw result.error;
+  if (result.status !== 0) throw new Error(`${result.stdout || ""}${result.stderr || ""}`.trim() || `MemoryPack 构建脚本退出，状态码：${result.status}`);
+  if (result.stdout) process.stdout.write(result.stdout);
+  if (result.stderr) process.stderr.write(result.stderr);
 }
 
-function parseKey(value) {
-  if (!value) return null;
-  let key;
-  if (/^[a-f0-9]{64}$/i.test(value)) key = Buffer.from(value, "hex");
-  else key = Buffer.from(value.replace(/-/g, "+").replace(/_/g, "/"), "base64");
-  if (key.length !== 32) throw new Error("BA_DATA_DB_KEY 必须是 32 字节的 Base64 或 64 位十六进制密钥。");
-  return key;
-}
-
-async function collectJsonFiles(root, current = root) {
-  const entries = await readdir(current, { withFileTypes: true });
-  const result = [];
-  for (const entry of entries) {
-    const absolutePath = resolve(current, entry.name);
-    if (entry.isDirectory()) result.push(...await collectJsonFiles(root, absolutePath));
-    else if (entry.isFile() && entry.name.toLowerCase().endsWith(".json")) result.push(absolutePath);
-  }
-  return result;
+function compressDatabase(packed, quality) {
+  const brotli = brotliCompressSync(packed, {
+    params: {
+      [zlibConstants.BROTLI_PARAM_QUALITY]: quality,
+      [zlibConstants.BROTLI_PARAM_LGWIN]: 22,
+      [zlibConstants.BROTLI_PARAM_MODE]: zlibConstants.BROTLI_MODE_TEXT,
+    },
+  });
+  const gzip = gzipSync(packed, { level: 9, mtime: 0, strategy: zlibConstants.Z_DEFAULT_STRATEGY });
+  return brotli.length <= gzip.length
+    ? { bytes: brotli, method: COMPRESSION_BROTLI, name: `Brotli-${quality}`, brotliSize: brotli.length, gzipSize: gzip.length }
+    : { bytes: gzip, method: COMPRESSION_GZIP, name: "gzip-9", brotliSize: brotli.length, gzipSize: gzip.length };
 }
 
 async function main() {
   const [sourceArg, outputArg, ...options] = process.argv.slice(2);
-  if (!sourceArg || !outputArg || options.some(option => option !== "--no-encryption")) usage();
+  const qualityOption = options.find(option => /^--brotli-quality=(10|11)$/.test(option));
+  if (!sourceArg || !outputArg || options.length !== (qualityOption ? 1 : 0)) usage();
+  const quality = qualityOption ? Number(qualityOption.split("=")[1]) : 10;
   const sourceDir = resolve(sourceArg);
   const outputDir = resolve(outputArg);
-  const noEncryption = options.includes("--no-encryption");
-  const key = noEncryption ? null : parseKey(process.env.BA_DATA_DB_KEY || "");
-  if (!noEncryption && !key) throw new Error("默认要求 AES-256-GCM 加密。请设置 BA_DATA_DB_KEY，或显式传入 --no-encryption。");
-  const sourceStat = await stat(sourceDir).catch(() => null);
-  if (!sourceStat?.isDirectory()) throw new Error(`数据源目录不存在：${sourceDir}`);
-
-  const jsonFiles = await collectJsonFiles(sourceDir);
-  if (!jsonFiles.length) throw new Error(`数据源目录中没有找到 JSON：${sourceDir}`);
-  const files = Object.create(null);
-  const caseFoldedPaths = new Set();
-  let rawBytes = 0;
-  for (const absolutePath of jsonFiles.sort()) {
-    const path = normalizeRelativePath(relative(sourceDir, absolutePath));
-    const normalizedKey = path.toLocaleLowerCase("en-US");
-    if (caseFoldedPaths.has(normalizedKey)) throw new Error(`发现大小写冲突的 JSON 路径：${path}`);
-    caseFoldedPaths.add(normalizedKey);
-    const content = (await readFile(absolutePath, "utf8")).replace(/^\uFEFF/, "");
-    try { JSON.parse(content); }
-    catch (error) { throw new Error(`JSON 格式错误：${path}\n${error.message}`); }
-    files[path] = content;
-    rawBytes += Buffer.byteLength(content);
-  }
-
-  const dbDocument = {
-    format: FORMAT,
-    formatVersion: FORMAT_VERSION,
-    generatedAt: new Date().toISOString(),
-    fileCount: Object.keys(files).length,
-    files,
-  };
-  const jsonBytes = Buffer.from(JSON.stringify(dbDocument), "utf8");
-  const compressed = gzipSync(jsonBytes, { level: 9, mtime: 0, strategy: zlibConstants.Z_DEFAULT_STRATEGY });
-
-  let flags = FLAG_GZIP;
-  let nonce = Buffer.alloc(0);
-  let tag = Buffer.alloc(0);
-  let payload = compressed;
-  if (key) {
-    flags |= FLAG_AES_GCM;
-    nonce = randomBytes(12);
-    const cipher = createCipheriv("aes-256-gcm", key, nonce);
-    payload = Buffer.concat([cipher.update(compressed), cipher.final()]);
-    tag = cipher.getAuthTag();
-  }
-  const header = Buffer.alloc(4);
-  header[0] = flags;
-  header[1] = nonce.length;
-  header[2] = tag.length;
-  header[3] = 0;
-  const dbBytes = Buffer.concat([MAGIC, header, nonce, tag, payload]);
-  const hash = createHash("sha256").update(dbBytes).digest("hex");
-
   await mkdir(outputDir, { recursive: true });
-  await writeFile(resolve(outputDir, "DB"), dbBytes);
-  await writeFile(resolve(outputDir, "DB.hash"), `${hash}\n`, "utf8");
-  const ratio = rawBytes ? (dbBytes.length / rawBytes * 100).toFixed(2) : "0.00";
-  console.log("Data DB 构建完成：");
-  console.log(`  JSON 文件数：${Object.keys(files).length}`);
-  console.log(`  原始 JSON：${(rawBytes / 1024 / 1024).toFixed(2)} MiB`);
-  console.log(`  DB 文件：${(dbBytes.length / 1024 / 1024).toFixed(2)} MiB`);
-  console.log(`  压缩后体积：${ratio}%`);
-  console.log(`  SHA-256：${hash}`);
-  console.log(`  AES-256-GCM：${key ? "已启用" : "未启用（显式选择）"}`);
-  console.log(`  输出：${outputDir}${sep}DB 与 DB.hash`);
+  const packFile = resolve(outputDir, `.DB-memorypack-${process.pid}.tmp`);
+
+  try {
+    runPython(sourceDir, packFile);
+    const packed = await readFile(packFile);
+    const compressed = compressDatabase(packed, quality);
+    const header = Buffer.alloc(4);
+    header[0] = compressed.method;
+    const dbBytes = Buffer.concat([MAGIC, header, compressed.bytes]);
+    const hash = createHash("sha256").update(dbBytes).digest("hex");
+
+    await writeFile(resolve(outputDir, "DB"), dbBytes);
+    await writeFile(resolve(outputDir, "DB.hash"), `${hash}\n`, "utf8");
+
+    console.log("Data DB 构建完成：");
+    console.log(`  MemoryPack 数据包：${(packed.length / 1024 / 1024).toFixed(2)} MiB`);
+    console.log(`  Brotli-${quality}：${(compressed.brotliSize / 1024 / 1024).toFixed(2)} MiB`);
+    console.log(`  gzip-9：${(compressed.gzipSize / 1024 / 1024).toFixed(2)} MiB`);
+    console.log(`  实际使用：${compressed.name}`);
+    console.log(`  DB 文件：${(dbBytes.length / 1024 / 1024).toFixed(2)} MiB`);
+    console.log(`  SHA-256：${hash}`);
+    console.log(`  结构配置：${SCHEMA_OUTPUT}`);
+    console.log(`  输出：${outputDir}${sep}DB 与 DB.hash`);
+  } finally {
+    await rm(packFile, { force: true });
+  }
 }
 
 main().catch(error => { console.error(`Data DB 构建失败：${error?.stack || error}`); process.exitCode = 1; });

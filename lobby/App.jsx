@@ -611,7 +611,6 @@ export function App({ active = true } = {}) {
       "checking-version": "Checking database version...",
       verifying: "Verifying database integrity...",
       downloading: "Downloading database...",
-      decrypting: "Decrypting database...",
       decompressing: "Decompressing database...",
       indexing: "Preparing local database...",
       caching: "Saving local database...",

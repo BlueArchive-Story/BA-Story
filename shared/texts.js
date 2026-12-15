@@ -1,3 +1,4 @@
+import { getDataDBJson } from "./data/database.ts";
 import { AFFINITY_STORY_UI_TEXTS } from "./texts/affinitytexts.js";
 const ARCHIVE_TEXTS = {
     cn: {
@@ -831,3 +832,30 @@ export function getPlayerUiText(key, language) {
     return langDict[key] || fallbackLabels[key] || key;
 }
 export { SCHOOL_CLUB_TEXTS } from "./texts/schoolclubtexts.js";
+
+
+const LOCALIZE_LANGUAGE_FIELDS = { cn: "Cn", kr: "Kr", jp: "Jp", th: "Th", tw: "Tw", en: "En" };
+let localizeExcelIndex = null;
+
+function getLocalizeExcelIndex() {
+    if (localizeExcelIndex) return localizeExcelIndex;
+    const records = getDataDBJson("LocalizeExcel.json");
+    if (!Array.isArray(records)) throw new Error("LocalizeExcel.json 数据格式不正确。");
+    localizeExcelIndex = new Map(records.map(record => [Number(record.Key), record]));
+    return localizeExcelIndex;
+}
+
+export function getLocalizedText(key, language = "cn") {
+    const numericKey = Number(key);
+    if (!Number.isSafeInteger(numericKey)) return "";
+    const record = getLocalizeExcelIndex().get(numericKey);
+    if (!record) return "";
+    const field = LOCALIZE_LANGUAGE_FIELDS[String(language || "cn").toLowerCase()] || "Cn";
+    const requested = record[field];
+    if (typeof requested === "string" && requested.trim()) return requested;
+    for (const fallbackField of ["Cn", "Jp", "En", "Kr", "Tw", "Th"]) {
+        const fallback = record[fallbackField];
+        if (typeof fallback === "string" && fallback.trim()) return fallback;
+    }
+    return "";
+}
