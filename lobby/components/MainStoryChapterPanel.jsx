@@ -1,16 +1,16 @@
 import React from "react";
 import { ChevronDown } from "lucide-react";
 import { MAIN_STORY_UI_TEXTS } from "../../shared/texts/mainstorytexts.js";
+import { getLocalizedText } from "../../shared/texts.js";
 import { MAIN_STORY_RESOURCES } from "../../shared/utils.ts";
 import { useStoryCardTouch } from "../hooks/useStoryCardTouch.js";
 
 export function MainStoryChapterPanel({ volume, language, selectedChapterId, onChapterSelect, onClickSound, onFinalChapterClick, onChapterOpen, showFinalChapter = true, showChapterDescription = false, className = "" }) {
-    const ui = MAIN_STORY_UI_TEXTS;
-    const localeKey = ({ cn: "Cn", en: "En", kr: "Kr", jp: "Jp", tw: "Tw", th: "Th" })[language] || "Cn";
+    const chapterSuffix = getLocalizedText(MAIN_STORY_UI_TEXTS.chapterSuffix.Key, language) || "章";
+    const finalChapterLabel = getLocalizedText(MAIN_STORY_UI_TEXTS.finalChapter.Key, language) || "Final";
     const heading = volume.title;
     const chapterLabel = (chapter) => {
-        const suffix = ui.chapterSuffix[localeKey] || ui.chapterSuffix.Cn;
-        return suffix.includes("{number}") ? suffix.replace("{number}", String(chapter.number)) : `${chapter.number}${suffix}`;
+        return chapterSuffix.includes("{number}") ? chapterSuffix.replace("{number}", String(chapter.number)) : `${chapter.number}${chapterSuffix}`;
     };
     const selectedChapter = volume.chapters.find((chapter) => chapter.id === selectedChapterId) || volume.chapters[0];
     const { trigger, isBouncing } = useStoryCardTouch((chapter) => { onChapterSelect?.(chapter); onChapterOpen?.(chapter); }, onClickSound);
@@ -45,9 +45,9 @@ export function MainStoryChapterPanel({ volume, language, selectedChapterId, onC
                 </div>
                 {showChapterDescription && <div className="main-story-final-chapter-description">{selectedChapter?.description || ""}</div>}
             </aside>
-            {showFinalChapter && <button className={`main-story-final-chapter ${isFinalChapterBouncing(volume) ? "story-list-card-bounce" : ""}`} type="button" onClick={() => triggerFinalChapter(volume)} aria-label={ui.finalChapter[localeKey] || "Final"}>
+            {showFinalChapter && <button className={`main-story-final-chapter ${isFinalChapterBouncing(volume) ? "story-list-card-bounce" : ""}`} type="button" onClick={() => triggerFinalChapter(volume)} aria-label={finalChapterLabel}>
                 <img src={MAIN_STORY_RESOURCES.finalChapterButton()} alt="" loading="lazy" decoding="async" draggable="false" />
-                <span className="main-story-final-chapter-title">{ui.finalChapter[localeKey] || ui.finalChapter.Cn}</span>
+                <span className="main-story-final-chapter-title">{finalChapterLabel}</span>
             </button>}
         </>
     );

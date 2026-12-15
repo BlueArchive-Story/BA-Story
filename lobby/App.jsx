@@ -3,7 +3,7 @@ import gsap from "gsap";
 import { Howler } from "howler";
 import { watch as watchVue } from "vue";
 import { useUiState } from "../player-lib/stores/state.ts";
-import { TEXT } from "../shared/texts.js";
+import { getLocalizedText, TEXT } from "../shared/texts.js";
 import { LANGUAGE_HTML_MAP, MAIN_STORY_RESOURCES, dataUrl, getResourcesUrl, loadResources } from "../shared/utils.ts";
 import { getDataDBJson, initializeDataDB } from "../shared/data/database";
 import { useOrientation } from "./hooks/useOrientation";
@@ -986,7 +986,7 @@ export function App({ active = true } = {}) {
       }}
     >
     {mainStoryOpen && <div className="main-story-frame">
-      <Header t={{ ...t, pageTitle: MAIN_STORY_UI_TEXTS.pageTitle[({ cn: "Cn", en: "En", kr: "Kr", jp: "Jp", tw: "Tw", th: "Th" })[language] || "Cn"] }} language={language} voiceLanguage={voiceLanguage} onHome={returnToScenarioMenu}/>
+      <Header t={{ ...t, pageTitle: getLocalizedText(MAIN_STORY_UI_TEXTS.pageTitle.Key, language) }} language={language} voiceLanguage={voiceLanguage} onHome={returnToScenarioMenu}/>
       <MainStoryPanel
         key={`series-${mainStorySeries}`}
         series={mainStorySeries}

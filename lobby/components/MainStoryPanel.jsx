@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import { getFinalStoryVolume, getMainStoryVolumes, getFinalVolumeChapters, getFinalVolumeChapter1Episodes, getFinalVolumeChapter2Episodes, getFinalVolumeChapter3Episodes, getFinalVolumeChapter4Episodes, getMain1Chapter1Episodes, getMain1Chapter2Episodes, getMain1Chapter3Episodes, getMain2Chapter1Episodes, getMain2Chapter2Episodes, getMain3Chapter1Episodes, getMain3Chapter2Episodes, getMain3Chapter3Episodes, getMain3Chapter4Episodes, getMain4Chapter1Episodes, getMain4Chapter2Episodes, getMain5Chapter1Episodes, getMain5Chapter2Episodes, getMain6Chapter1Episodes, getMain6Chapter2Episodes, getMain6Chapter3Episodes, getSpecialOperationChapter1Episodes, getSpecialOperationChapter2Episodes, getSpecialOperationChapter3Episodes, getSeries2SpecialOperationChapter1Episodes, getSeries2SpecialOperationChapter2Episodes, getSeries2SpecialOperationChapter3Episodes, getPrologueEpisodes, getSeries2PrologueEpisodes, getSeries2Main0Chapter1Episodes, getSeries2Main1Chapter1Episodes, getSeries2Main1Chapter2Episodes, getSeries2Main2Chapter1Episodes } from "../stories/MainStories.js";
 import { MAIN_STORY_UI_TEXTS } from "../../shared/texts/mainstorytexts.js";
+import { getLocalizedText } from "../../shared/texts.js";
 import { MAIN_STORY_RESOURCES } from "../../shared/utils.ts";
 import { MainStoryVolumeCard } from "./MainStoryVolumeCard.jsx";
 import { MainStoryChapterPanel } from "./MainStoryChapterPanel.jsx";
@@ -113,8 +114,7 @@ export function MainStoryPanel({ language, backLabel, onBack, onPartTwo, onPartO
     const prologueVolume = volumes.find((volume) => volume.id === (seriesId === 2 ? "series2-prologue" : "prologue"));
     const prologueChapters = prologueVolume?.chapters || [];
     const selectedPrologueChapter = prologueChapters.find((chapter) => chapter.id === selectedPrologueChapterId);
-    const ui = MAIN_STORY_UI_TEXTS;
-    const localeKey = ({ cn: "Cn", en: "En", kr: "Kr", jp: "Jp", tw: "Tw", th: "Th" })[language] || "Cn";
+    const ui = useMemo(() => Object.fromEntries(Object.entries(MAIN_STORY_UI_TEXTS).map(([key, record]) => [key, getLocalizedText(record.Key, language)])), [language]);
 
     useEffect(() => () => {
         if (finalReturnTimerRef.current) window.clearTimeout(finalReturnTimerRef.current);
@@ -383,10 +383,10 @@ export function MainStoryPanel({ language, backLabel, onBack, onPartTwo, onPartO
                 </div>
                 {seriesId === 1 ? <button className="main-story-part-two-button" type="button" onClick={onPartTwo}>
                     <img src={MAIN_STORY_RESOURCES.partSwitchIcon()} alt="" draggable="false" />
-                    <span>{ui.secondPartSwitch[({ cn: "Cn", en: "En", kr: "Kr", jp: "Jp", tw: "Tw", th: "Th" })[language] || "Cn"]}</span>
+                    <span>{ui.secondPartSwitch}</span>
                 </button> : <button className="main-story-part-two-button is-return" type="button" onClick={onPartOne}>
                     <img src={MAIN_STORY_RESOURCES.partSwitchIcon()} alt="" draggable="false" />
-                    <span>{ui.firstPartSwitch[({ cn: "Cn", en: "En", kr: "Kr", jp: "Jp", tw: "Tw", th: "Th" })[language] || "Cn"]}</span>
+                    <span>{ui.firstPartSwitch}</span>
                 </button>}
                 <MainStoryChapterPanel
                     volume={chapterPanelVolume}
@@ -399,15 +399,15 @@ export function MainStoryPanel({ language, backLabel, onBack, onPartTwo, onPartO
                     showFinalChapter={seriesId === 1}
                 />
                 {seriesId === 1 && <div className="main-story-progress" aria-hidden="true">
-                    <span>{ui.episodeClear[localeKey]}</span>
+                    <span>{ui.episodeClear}</span>
                 </div>}
             </div>}
             {isFinalPage && <>
                 <div className={`main-story-final-background ${finalBackgroundVisible ? "is-visible" : ""}`} style={{ backgroundImage: `url("${MAIN_STORY_RESOURCES.finalSceneBackground()}")` }} aria-hidden="true" />
                 {!isFinalChapterPage && <>
-                    <button className={`main-story-part-two-button is-return main-story-final-return-button ${finalVolumeEntered ? "is-visible" : ""}`} type="button" onClick={handleFinalBack} aria-label={ui.otherStories[({ cn: "Cn", en: "En", kr: "Kr", jp: "Jp", tw: "Tw", th: "Th" })[language] || "Cn"]}>
+                    <button className={`main-story-part-two-button is-return main-story-final-return-button ${finalVolumeEntered ? "is-visible" : ""}`} type="button" onClick={handleFinalBack} aria-label={ui.otherStories}>
                         <img src={MAIN_STORY_RESOURCES.partSwitchIcon()} alt="" draggable="false" />
-                        <span>{ui.otherStories[({ cn: "Cn", en: "En", kr: "Kr", jp: "Jp", tw: "Tw", th: "Th" })[language] || "Cn"]}</span>
+                        <span>{ui.otherStories}</span>
                     </button>
                     <div className={`main-story-final-volume ${finalVolumeEntered ? "is-visible" : ""} ${isFinalExiting ? "is-exiting" : ""}`}>
                         <MainStoryVolumeCard volume={finalVolume} index={0} selected={false} staticCard centered descriptionBelow />
