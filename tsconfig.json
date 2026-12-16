@@ -27,6 +27,7 @@
   "include": [
     "lobby/**/*",
     "player-lib/**/*",
-    "vite-env.d.ts"
+    "vite-env.d.ts",
+    "test-entry.ts"
   ]
 }

@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "build:data-db": "node scripts/build-data-db.mjs"
+    "build:data-db": "node scripts/build-data-db.mjs",
+    "dev:test": "vite --open /test.html"
   },
   "dependencies": {
     "@esotericsoftware/spine-pixi-v7": "~4.2.70",

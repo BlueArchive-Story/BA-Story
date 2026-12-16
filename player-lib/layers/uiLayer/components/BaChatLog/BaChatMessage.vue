@@ -1,8 +1,9 @@
 <script lang="ts" setup>
-import { PropType, ref, watch } from "vue";
+import { computed, PropType, ref, watch } from "vue";
 import { changeStoryIndex } from "../../userInteract";
 import eventBus from "@/eventBus";
-import { LogText } from "@/types/store";
+import type { LogText } from "@/types/store";
+import type { Text } from "@/types/common";
 
 const avatarBG = "./assets/Deco_GachaItemBg.webp";
 
@@ -11,6 +12,15 @@ const props = defineProps({
   chatMessage: Object as PropType<LogText>,
 });
 const avatarBGRef = ref<string>(avatarBG);
+const displaySegments = computed(() => {
+  const segments = props.chatMessage?.segments;
+  if (segments?.length) return segments;
+  return [{ content: String(props.chatMessage?.text ?? "").replaceAll("#n", "\n"), effects: [] } as Text];
+});
+
+function getRubyText(segment: Text) {
+  return segment.effects?.find(effect => effect.name === "ruby")?.value?.join("") || "";
+}
 
 function replayVoice() {
   const voiceUrl = props.chatMessage?.voiceUrl;
@@ -77,18 +87,26 @@ switch (props.chatMessage?.type) {
         <div class="ba-chat-message-bubble-bg-arrow"></div>
       </div>
       <h4 class="ba-chat-message-name">{{ chatMessage?.name }}</h4>
-      <p class="ba-chat-message-text">{{ chatMessage?.text }}</p>
+      <p class="ba-chat-message-text">
+        <template v-for="(segment, index) in displaySegments" :key="index">
+          <ruby v-if="getRubyText(segment)" class="ba-chat-message-ruby">
+            <rb>{{ segment.content }}</rb>
+            <rt>{{ getRubyText(segment) }}</rt>
+          </ruby>
+          <span v-else>{{ segment.content }}</span>
+        </template>
+      </p>
+      <button
+        v-if="chatMessage?.voiceUrl"
+        class="ba-chat-voice-replay"
+        type="button"
+        aria-label="重播语音"
+        @mousedown.stop
+        @click.stop="replayVoice"
+      >
+        <img :src="'./assets/volume_full.png'" draggable="false" alt="" />
+      </button>
     </div>
-    <button
-      v-if="chatMessage?.voiceUrl"
-      class="ba-chat-voice-replay"
-      type="button"
-      aria-label="重播语音"
-      @mousedown.stop
-      @click.stop="replayVoice"
-    >
-      <img :src="'./assets/volume_full.png'" draggable="false" alt="" />
-    </button>
   </div>
 </template>
 
@@ -97,7 +115,11 @@ switch (props.chatMessage?.type) {
   --ba-chat-voice-button-size: 2.5em;
   --ba-chat-voice-icon-size: 1.7em;
   --ba-chat-voice-button-right: 3em;
-  --ba-chat-voice-button-offset-y: 1em;
+  --ba-chat-voice-button-offset-y: 0.7em;
+  --ba-chat-message-bubble-right-margin: 1.5em;
+  --ba-chat-message-text-min-height: 4.5em;
+  --ba-chat-message-font-size: 1em;
+  --ba-chat-message-line-height: 1.35;
   display: flex;
   position: relative;
   z-index: 0;
@@ -138,12 +160,13 @@ switch (props.chatMessage?.type) {
   }
   // 旁白样式
   &.narration {
+    --ba-chat-message-bubble-right-margin: 1.75em;
     filter: drop-shadow(0 1px 2px #2c3f4a);
     .ba-chat-message-avatar-border {
       height: 0;
     }
     .ba-chat-message-bubble {
-      margin: 0.5em 1.75em 0.25em 0;
+      margin: 0.5em var(--ba-chat-message-bubble-right-margin) 0.25em 0;
       .ba-chat-message-bubble-name-bg {
         visibility: hidden;
         background-color: #426487;
@@ -194,8 +217,9 @@ switch (props.chatMessage?.type) {
   }
   .ba-chat-message-bubble {
     position: relative;
+    align-self: center;
     flex: 1;
-    margin: 0.5em 1.5em 0.25em 0;
+    margin: 0.5em var(--ba-chat-message-bubble-right-margin) 0.25em 0;
 
     .ba-chat-message-bubble-name-bg {
       position: absolute;
@@ -234,13 +258,26 @@ switch (props.chatMessage?.type) {
 
     .ba-chat-message-name {
       margin: 0.25em 1.5em;
-      min-height: 1.6em;
+      min-height: 1.4em;
     }
 
     .ba-chat-message-text {
-      margin: 0.5em 1.5em;
-      min-height: 5em;
-      font-size: 1.2em;
+      margin: 0.35em 1.5em;
+      min-height: var(--ba-chat-message-text-min-height);
+      font-size: var(--ba-chat-message-font-size);
+      line-height: var(--ba-chat-message-line-height);
+      white-space: pre-line;
+      overflow-wrap: anywhere;
+    }
+  }
+  .ba-chat-message-ruby {
+    ruby-position: over;
+    ruby-align: center;
+
+    rt {
+      font-size: 0.55em;
+      line-height: 1;
+      font-weight: normal;
     }
   }
   &.has-voice > .ba-chat-message-bubble .ba-chat-message-text {
@@ -249,7 +286,7 @@ switch (props.chatMessage?.type) {
   .ba-chat-voice-replay {
     position: absolute;
     top: calc(50% + var(--ba-chat-voice-button-offset-y));
-    right: var(--ba-chat-voice-button-right);
+    right: calc(var(--ba-chat-voice-button-right) - var(--ba-chat-message-bubble-right-margin));
     z-index: 2;
     display: flex;
     align-items: center;

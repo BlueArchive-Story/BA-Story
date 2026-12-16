@@ -1,4 +1,5 @@
 import { Application, Sprite } from "pixi.js";
+import type { Text } from "./common";
 import { Loader } from "pixi.js";
 import { Ref } from "vue";
 import { CharacterInstance, StoryUnit } from "./common";
@@ -102,6 +103,7 @@ export interface LogText {
    */
   type: "user" | "character" | "none";
   text: string;
+  segments?: Text[];
   /**
    * 人物名
    */

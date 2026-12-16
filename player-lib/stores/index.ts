@@ -11,6 +11,7 @@ import {
 } from "@/types/store";
 import { storyHandler } from "..";
 import { Spine } from "@esotericsoftware/spine-pixi-v7";
+import type { Text } from "@/types/common";
 
 const emotionResourcesTable = {
   Heart: ["Emoticon_Balloon_N.png", "Emoticon_Heart.png"],
@@ -217,26 +218,33 @@ const actions: Actions = {
     privateState.bgInstance = instance;
   },
   updateLogText(newLog) {
+    const segments = newLog.text.map((part: Text) => ({
+      ...part,
+      content: String(part.content ?? "").replaceAll("#n", "\n"),
+      effects: (part.effects || []).map(effect => ({
+        ...effect,
+        value: [...(effect.value || [])],
+      })),
+    }));
+    const text = segments.map(part => part.content).join("");
     if ("SelectionGroup" in newLog) {
       privateState.logText.value.push({
         type: "user",
-        text: newLog.text.map(it => it.content).join(""),
+        text,
+        segments,
         index: newLog.index,
         name: privateState.userName,
       });
     } else {
-      let text = "";
       const voiceUrl =
         typeof newLog.index === "number"
           ? privateState.allStoryUnit[newLog.index]?.audio?.voiceJPUrl
           : undefined;
-      for (const textPart of newLog.text) {
-        text += textPart.content;
-      }
       if (newLog.speaker) {
         privateState.logText.value.push({
           type: "character",
           text,
+          segments,
           avatarUrl: newLog.avatarUrl,
           voiceUrl,
           name: newLog.speaker.name,
@@ -246,6 +254,7 @@ const actions: Actions = {
         privateState.logText.value.push({
           type: "none",
           text,
+          segments,
           voiceUrl,
           index: newLog.index,
         });
