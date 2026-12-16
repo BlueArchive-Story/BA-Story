@@ -110,6 +110,7 @@ export interface LogText {
    * 头像地址
    */
   avatarUrl?: string;
+  voiceUrl?: string;
   /** storyUnit 位置 */
   index?: number;
 }

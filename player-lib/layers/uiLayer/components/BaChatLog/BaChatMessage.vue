@@ -1,6 +1,7 @@
 <script lang="ts" setup>
 import { PropType, ref, watch } from "vue";
 import { changeStoryIndex } from "../../userInteract";
+import eventBus from "@/eventBus";
 import { LogText } from "@/types/store";
 
 const avatarBG = "./assets/Deco_GachaItemBg.webp";
@@ -10,6 +11,13 @@ const props = defineProps({
   chatMessage: Object as PropType<LogText>,
 });
 const avatarBGRef = ref<string>(avatarBG);
+
+function replayVoice() {
+  const voiceUrl = props.chatMessage?.voiceUrl;
+  if (voiceUrl) {
+    eventBus.emit("playAudio", { voiceJPUrl: voiceUrl });
+  }
+}
 
 const bubbleType = ref<"student" | "teacher" | "narration">("student");
 
@@ -41,8 +49,8 @@ switch (props.chatMessage?.type) {
 
 <template>
   <div
-    :class="['ba-chat-message', bubbleType]"
-    @click="delta ? null : changeStoryIndex(chatMessage?.index)"
+    :class="['ba-chat-message', bubbleType, { 'has-voice': Boolean(chatMessage?.voiceUrl) }]"
+    @click="delta || chatMessage?.voiceUrl ? null : changeStoryIndex(chatMessage?.index)"
   >
     <!-- 设置透明度为0如果没有图片需要显示 -->
     <div
@@ -71,11 +79,25 @@ switch (props.chatMessage?.type) {
       <h4 class="ba-chat-message-name">{{ chatMessage?.name }}</h4>
       <p class="ba-chat-message-text">{{ chatMessage?.text }}</p>
     </div>
+    <button
+      v-if="chatMessage?.voiceUrl"
+      class="ba-chat-voice-replay"
+      type="button"
+      aria-label="重播语音"
+      @mousedown.stop
+      @click.stop="replayVoice"
+    >
+      <img :src="'./assets/volume_full.png'" draggable="false" alt="" />
+    </button>
   </div>
 </template>
 
 <style lang="scss" scoped>
 .ba-chat-message {
+  --ba-chat-voice-button-size: 2.5em;
+  --ba-chat-voice-icon-size: 1.7em;
+  --ba-chat-voice-button-right: 3em;
+  --ba-chat-voice-button-offset-y: 1em;
   display: flex;
   position: relative;
   z-index: 0;
@@ -219,6 +241,37 @@ switch (props.chatMessage?.type) {
       margin: 0.5em 1.5em;
       min-height: 5em;
       font-size: 1.2em;
+    }
+  }
+  &.has-voice > .ba-chat-message-bubble .ba-chat-message-text {
+    padding-right: max(0em, calc(var(--ba-chat-voice-button-size) + var(--ba-chat-voice-button-right) - 2.5em));
+  }
+  .ba-chat-voice-replay {
+    position: absolute;
+    top: calc(50% + var(--ba-chat-voice-button-offset-y));
+    right: var(--ba-chat-voice-button-right);
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: var(--ba-chat-voice-button-size);
+    height: var(--ba-chat-voice-button-size);
+    padding: 0;
+    transform: translateY(-50%);
+    border: 1px solid #d6d6d6;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.38);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+
+    img {
+      display: block;
+      width: var(--ba-chat-voice-icon-size);
+      height: auto;
+      object-fit: contain;
+      pointer-events: none;
     }
   }
 }

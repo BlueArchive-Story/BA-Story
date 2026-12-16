@@ -226,6 +226,10 @@ const actions: Actions = {
       });
     } else {
       let text = "";
+      const voiceUrl =
+        typeof newLog.index === "number"
+          ? privateState.allStoryUnit[newLog.index]?.audio?.voiceJPUrl
+          : undefined;
       for (const textPart of newLog.text) {
         text += textPart.content;
       }
@@ -234,6 +238,7 @@ const actions: Actions = {
           type: "character",
           text,
           avatarUrl: newLog.avatarUrl,
+          voiceUrl,
           name: newLog.speaker.name,
           index: newLog.index,
         });
@@ -241,6 +246,7 @@ const actions: Actions = {
         privateState.logText.value.push({
           type: "none",
           text,
+          voiceUrl,
           index: newLog.index,
         });
       }
