@@ -1270,19 +1270,25 @@ export const storyHandler = {
       return;
     }
 
-    useUiState().autoMode.value = false;
-    this.stopAuto();
+    const autoModeEnabled = useUiState().autoMode.value;
+    if (!autoModeEnabled) {
+      this.stopAuto();
+    }
 
     if (this.advanceRequested) return;
 
-    this.advanceRequested = true;
+    this.advanceRequested = !autoModeEnabled;
     eventBus.emit("skipVoice");
     eventEmitter.VoiceJpDone = true;
     eventBus.emit("skipCharacterAnimations");
 
     if (!this.unitPlaying && eventEmitter.unitDone) {
       this.advanceRequested = false;
-      this.next();
+      if (autoModeEnabled) {
+        this.startAuto();
+      } else {
+        this.next();
+      }
     }
   },
 
