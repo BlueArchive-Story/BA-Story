@@ -54,7 +54,13 @@
               :aria-label="loadingResourcePanelCollapsed ? '展开资源清单' : '折叠资源清单'"
               @pointerdown.stop
               @click.stop="loadingResourcePanelCollapsed = !loadingResourcePanelCollapsed"
-            >{{ loadingResourcePanelCollapsed ? '＋' : '－' }}</button>
+>
+              <span
+                class="loading-resource-toggle-indicator"
+                :class="{ 'is-collapsed': loadingResourcePanelCollapsed }"
+                aria-hidden="true"
+              />
+            </button>
           </div>
           <div v-if="!loadingResourcePanelCollapsed" class="loading-resource-body">
             <div class="loading-resource-progress">
@@ -1575,15 +1581,27 @@ $text-outline: -1px 0 black, 0 1px black, 1px 0 black, 0 -1px black;
     width: 27px;
     height: 27px;
     padding: 0;
-    border: 1px solid rgba(143, 190, 224, .35);
-    border-radius: 5px;
-    background: rgba(70, 105, 140, .2);
-    color: #dcecff;
-    font: 600 17px/1 ui-monospace, SFMono-Regular, Consolas, monospace;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
     cursor: pointer;
     touch-action: manipulation;
   }
-  .loading-resource-toggle:hover { background: rgba(89, 145, 194, .3); }
+  .loading-resource-toggle:hover { background: rgba(89, 145, 194, .2); }
+  .loading-resource-toggle-indicator {
+    display: block;
+    width: 0;
+    height: 0;
+    border-right: 6px solid transparent;
+    border-left: 6px solid transparent;
+    border-top: 7px solid #dcecff;
+    filter: drop-shadow(0 0 3px rgba(126, 190, 255, .7));
+    transition: transform .15s ease;
+  }
+  .loading-resource-toggle-indicator.is-collapsed {
+    border-top: 0;
+    border-bottom: 7px solid #dcecff;
+  }
   .loading-resource-body {
     flex: 1 1 auto;
     min-height: 0;
