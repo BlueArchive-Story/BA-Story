@@ -170,6 +170,8 @@ export function getResourcesUrl(type: ResourcesTypes, arg: string): string {
     }
     case "l2dSpine":
       return `${dataUrl}/UIs/03_Scenario/03_MemoryLobbies/${arg}/${arg}.skel`;
+    case "spineBgSC":
+      return `${dataUrl}/UIs/03_Scenario/Spine/SpineBG_SC/${String(arg).replace(/^\/+/, "")}`;
     case "excel":
       return `${dataUrl}/data/${arg}?t=${Math.floor(Date.now() / 3600000)}`;
     case "bgm": {

@@ -9,6 +9,7 @@ export type ResourcesTypes =
   | "emotionImg"
   | "emotionSound"
   | "l2dSpine"
+  | "spineBgSC"
   | "l2dVoice"
   | "excel"
   | "bgm"

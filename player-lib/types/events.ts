@@ -83,6 +83,14 @@ export type Events = {
    * 展示背景图片
    */
   showBg: BgParams;
+  showSceneBgSpine: {
+    url: string;
+    animationName: string;
+    scale: number;
+    localPosX: number;
+    localPosY: number;
+  };
+  clearSceneBgSpine: undefined;
   /**
    * bgOverLap已完成
    */

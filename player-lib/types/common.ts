@@ -179,15 +179,19 @@ export interface StoryUnit {
    */
   bg?: {
     url: string;
-    /**
-     * 以覆盖原来背景的方式显示, 值为渐变时间
-     */
     overlap?: number;
-  };
+  } | null;
+  bgSpine?: {
+    spineUrl: string;
+    animationName: string;
+    scale: number;
+    localPosX: number;
+    localPosY: number;
+  } | null;
   l2d?: {
     spineUrl: string;
     animationName: string;
-  };
+  } | null;
   effect: PlayEffect;
   characters: Character[];
   /**

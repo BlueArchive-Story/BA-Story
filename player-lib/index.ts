@@ -426,14 +426,26 @@ export const eventEmitter = {
    */
   async showBg(currentStoryUnit?: StoryUnit) {
     currentStoryUnit = currentStoryUnit || storyHandler.currentStoryUnit;
-    if (currentStoryUnit.bg) {
+    if (currentStoryUnit.bgSpine) {
+      eventBus.emit("showSceneBgSpine", {
+        url: currentStoryUnit.bgSpine.spineUrl,
+        animationName: currentStoryUnit.bgSpine.animationName,
+        scale: currentStoryUnit.bgSpine.scale,
+        localPosX: currentStoryUnit.bgSpine.localPosX,
+        localPosY: currentStoryUnit.bgSpine.localPosY,
+      });
+      if (this.l2dPlaying) {
+        eventBus.emit("endL2D");
+        this.l2dPlaying = false;
+      }
+    } else if (currentStoryUnit.bg) {
       const bgOverLap = currentStoryUnit.bg.overlap;
       eventBus.emit("showBg", {
-        url: currentStoryUnit.bg?.url,
+        url: currentStoryUnit.bg.url,
         overlap: bgOverLap,
       });
       if (this.l2dPlaying) {
-          this.l2dPlaying = false;
+        this.l2dPlaying = false;
       }
       if (bgOverLap) {
         await new Promise<void>(resolve => {
@@ -444,6 +456,8 @@ export const eventEmitter = {
           eventBus.on("bgOverLapDone", fn);
         });
       }
+    } else if (currentStoryUnit.l2d) {
+      eventBus.emit("clearSceneBgSpine");
     }
   },
 
@@ -850,7 +864,7 @@ export const resourcesLoader = {
         this.checkAndAdd(unit.audio.voiceJPUrl);
       }
       //添加背景图片
-      this.checkAndAdd(unit.bg, "url");
+      if (unit.bg?.url) this.checkAndAdd(unit.bg.url);
       //添加popupImage
       this.checkAndAdd(unit.PopupFileName);
 
@@ -859,6 +873,9 @@ export const resourcesLoader = {
         const l2dUrl = unit.l2d.spineUrl;
         checkloadAssetAlias(l2dUrl, l2dUrl);
         playerStore.setL2DSpineUrl(unit.l2d.spineUrl);
+      }
+      if (unit.bgSpine) {
+        checkloadAssetAlias(unit.bgSpine.spineUrl, unit.bgSpine.spineUrl);
       }
     }
   },

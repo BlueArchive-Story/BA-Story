@@ -274,12 +274,22 @@ export function getEmotionName(rawName: string): string | undefined {
 }
 
 export function getL2DUrlAndName(BGFileName: string) {
-  let filename = String(BGFileName)
-    .split("/")
-    .pop()
-    ?.replace("SpineBG_Lobby", "");
-  filename = `${filename}_home`;
-  return { url: getResourcesUrl("l2dSpine", filename), name: filename };
+  const filename = String(BGFileName).split("/").pop() || "";
+  const match = /^SpineBG_Lobby(.+)$/i.exec(filename);
+  if (!match) return undefined;
+  const name = `${match[1]}_home`;
+  return { url: getResourcesUrl("l2dSpine", name), name };
+}
+
+export function getSpineBGSCUrlAndName(BGFileName: string) {
+  const filename = String(BGFileName).split("/").pop() || "";
+  const match = /^SpineBG_(SC[A-Z0-9_]+)$/i.exec(filename);
+  if (!match) return undefined;
+  const name = match[1].toUpperCase();
+  return {
+    url: getResourcesUrl("spineBgSC", `${name}.skel`),
+    name,
+  };
 }
 
 export function getSoundUrl(Sound: string) {
@@ -532,13 +542,23 @@ const IterateStoryUnitFun: IterateStoryUnit = {
   },
   fight: null,
   hide: null,
-  l2d: null,
+  l2d(prv, cur) {
+    return cur === undefined ? prv : deepCopyObject(cur);
+  },
+  bg(prv, cur) {
+    return cur === undefined ? prv : deepCopyObject(cur);
+  },
+  bgSpine(prv, cur) {
+    return cur === undefined ? prv : deepCopyObject(cur);
+  },
   show: null,
   textAbout: null,
   transition: null,
   type: null,
   video: null,
-  bg: null,
+  videoId(prv, cur) {
+    return cur ?? prv;
+  },
 };
 
 function iterateStoryUnit(prv: StoryUnit, cur: StoryUnit): StoryUnit {

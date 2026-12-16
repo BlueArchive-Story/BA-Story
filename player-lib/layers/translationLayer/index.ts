@@ -414,16 +414,34 @@ export function translate(rawStory: TranslatedStoryUnit): StoryUnit[] {
             url: getResourcesUrl("bg", BGItem.BGFileName),
             overlap: utils.checkBgOverlap(unit),
           };
+          unit.bgSpine = null;
+          unit.l2d = null;
         } else if (BGItem.BGType === "Spine") {
-          // 取第一次出现的 l2d 作为配置
-          const l2dInfo = utils.getL2DUrlAndName(BGItem.BGFileName);
-          playerStore.setL2DConfig(
-            playerStore.curL2dConfig || l2dConfig[l2dInfo.name]
-          );
-          unit.l2d = {
-            spineUrl: l2dInfo.url,
-            animationName: BGItem.AnimationName,
-          };
+          const sceneSpineInfo = utils.getSpineBGSCUrlAndName(BGItem.BGFileName);
+          if (sceneSpineInfo) {
+            unit.bg = null;
+            unit.l2d = null;
+            unit.bgSpine = {
+              spineUrl: sceneSpineInfo.url,
+              animationName: BGItem.AnimationName,
+              scale: BGItem.SpineScale ?? 1,
+              localPosX: BGItem.SpineLocalPosX ?? 0,
+              localPosY: BGItem.SpineLocalPosY ?? 0,
+            };
+          } else {
+            const l2dInfo = utils.getL2DUrlAndName(BGItem.BGFileName);
+            if (l2dInfo) {
+              unit.bg = null;
+              unit.bgSpine = null;
+              playerStore.setL2DConfig(
+                playerStore.curL2dConfig || l2dConfig[l2dInfo.name]
+              );
+              unit.l2d = {
+                spineUrl: l2dInfo.url,
+                animationName: BGItem.AnimationName,
+              };
+            }
+          }
         }
       }
     }

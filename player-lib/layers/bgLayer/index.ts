@@ -5,10 +5,97 @@ import eventBus from "@/eventBus";
 import { usePlayerStore } from "@/stores";
 import gsap from "gsap";
 import { Application, Sprite, Assets, Texture } from "pixi.js";
+import { Spine } from "@esotericsoftware/spine-pixi-v7";
 import { BgLayer } from "@/types/bgLayer";
 
 export function bgInit() {
   return BgLayerInstance.init();
+}
+
+type SceneBgSpineParams = {
+  url: string;
+  animationName: string;
+  scale: number;
+  localPosX: number;
+  localPosY: number;
+};
+
+let sceneBgSpineInstance: Spine | null = null;
+let sceneBgSpineParams: SceneBgSpineParams | null = null;
+let backgroundLoadGeneration = 0;
+
+function removeSceneBgSpine() {
+  if (sceneBgSpineInstance?.parent) {
+    sceneBgSpineInstance.parent.removeChild(sceneBgSpineInstance);
+  }
+  sceneBgSpineInstance = null;
+  sceneBgSpineParams = null;
+}
+
+function applySceneBgSpineTransform(instance: Spine, params: SceneBgSpineParams) {
+  const { app } = usePlayerStore();
+  const bounds = instance.getLocalBounds();
+  if (!bounds.width || !bounds.height) return;
+  const fitScale = Math.max(
+    app.screen.width / bounds.width,
+    app.screen.height / bounds.height
+  );
+  const finalScale = fitScale * params.scale;
+  instance.pivot.set(
+    bounds.x + bounds.width / 2,
+    bounds.y + bounds.height / 2
+  );
+  instance.scale.set(finalScale);
+  instance.position.set(
+    app.screen.width / 2 + params.localPosX * finalScale,
+    app.screen.height / 2 + params.localPosY * finalScale
+  );
+}
+
+function handleClearSceneBgSpine() {
+  backgroundLoadGeneration += 1;
+  removeSceneBgSpine();
+}
+
+async function handleShowSceneBgSpine(params: SceneBgSpineParams) {
+  const generation = ++backgroundLoadGeneration;
+  if (
+    sceneBgSpineInstance &&
+    sceneBgSpineParams &&
+    sceneBgSpineParams.url === params.url &&
+    sceneBgSpineParams.animationName === params.animationName &&
+    sceneBgSpineParams.scale === params.scale &&
+    sceneBgSpineParams.localPosX === params.localPosX &&
+    sceneBgSpineParams.localPosY === params.localPosY
+  ) {
+    return;
+  }
+  try {
+    await Assets.load(params.url);
+    if (generation !== backgroundLoadGeneration) return;
+    const { app, bgInstance, setBgInstance } = usePlayerStore();
+    const atlasUrl = params.url.replace(/\.skel(?:[?#].*)?$/i, ".atlas");
+    const instance = Spine.from({ skeleton: params.url, atlas: atlasUrl }) as Spine;
+    const animations = instance.skeleton.data.animations;
+    const targetAnimation = animations.find(
+      animation => animation.name === params.animationName
+    ) || animations[0];
+    if (targetAnimation) {
+      instance.state.setAnimation(0, targetAnimation.name, true);
+    }
+    instance.zIndex = -100;
+    applySceneBgSpineTransform(instance, params);
+    app.stage.addChild(instance);
+    if (bgInstance) {
+      app.stage.removeChild(bgInstance);
+      setBgInstance(null);
+    }
+    removeSceneBgSpine();
+    sceneBgSpineInstance = instance;
+    sceneBgSpineParams = params;
+  } catch (error) {
+    console.error("Spine 场景背景加载失败：", params.url, error);
+  }
 }
 
 const BgLayerInstance: BgLayer = {
@@ -29,18 +116,30 @@ const BgLayerInstance: BgLayer = {
     this.handleShowBg = this.handleShowBg.bind(this);
 
     eventBus.on("showBg", this.handleShowBg);
+    eventBus.on("showSceneBgSpine", handleShowSceneBgSpine);
+    eventBus.on("clearSceneBgSpine", handleClearSceneBgSpine);
     eventBus.on("resize", this.handleResize);
   },
   disposeEvent() {
     eventBus.off("showBg", this.handleShowBg);
+    eventBus.off("showSceneBgSpine", handleShowSceneBgSpine);
+    eventBus.off("clearSceneBgSpine", handleClearSceneBgSpine);
+    eventBus.off("resize", this.handleResize);
+    backgroundLoadGeneration += 1;
+    removeSceneBgSpine();
   },
 
   /**
    * 事件监听处理函数
    */
   handleShowBg({ url, overlap }) {
+    const generation = ++backgroundLoadGeneration;
     Assets.load(url)
       .then(() => {
+        if (generation !== backgroundLoadGeneration) {
+          if (overlap) eventBus.emit("bgOverLapDone");
+          return;
+        }
         const instance = this.getBgSpriteFromResource(url);
         if (!instance) {
           if (overlap) eventBus.emit("bgOverLapDone");
@@ -64,6 +163,9 @@ const BgLayerInstance: BgLayer = {
       bgInstance.position.set(x, y);
       bgInstance.scale.set(scale);
     }
+    if (sceneBgSpineInstance && sceneBgSpineParams) {
+      applySceneBgSpineTransform(sceneBgSpineInstance, sceneBgSpineParams);
+    }
   },
 
   /**
@@ -86,9 +188,10 @@ const BgLayerInstance: BgLayer = {
   loadBg(instance: Sprite) {
     const { app, bgInstance: oldInstance, setBgInstance } = usePlayerStore();
 
-    instance.zIndex = -100; // 背景层应该在特效, 人物层之下
+    instance.zIndex = -100;
     app.stage.addChild(instance);
     setBgInstance(instance);
+    removeSceneBgSpine();
 
     oldInstance && app.stage.removeChild(oldInstance);
   },
@@ -99,6 +202,7 @@ const BgLayerInstance: BgLayer = {
 
     app.stage.addChild(instance);
     setBgInstance(instance);
+    removeSceneBgSpine();
 
     try {
       await tl.fromTo(

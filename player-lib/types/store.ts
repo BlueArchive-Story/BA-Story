@@ -16,7 +16,7 @@ import { OtherSounds } from "./resources";
 import { SkeletonData } from "@esotericsoftware/spine-pixi-v7";
 
 export interface Actions {
-  setBgInstance: (sprite: Sprite) => void;
+  setBgInstance: (sprite: Sprite | null) => void;
   /**
    * 更新logText的值, 即已经显示过的文字和选项
    * @param newLog 新加入log的值, 可为对话或选项
