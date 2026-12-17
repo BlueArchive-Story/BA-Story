@@ -155,6 +155,7 @@ function createSpineFromAlias(alias: string) {
 }
 
 function getSketDataFromUrl(url: string) {
+  if (!url?.trim() || /\/02_Character(?:_PC)?\/_spr\/_spr\.(?:skel|atlas)(?:[?#].*)?$/i.test(url)) return undefined;
   const cache = Spine.skeletonCache;
   const skelAlias = url;
   const atlasAlias = url.replace(/\.skel$/, ".atlas");

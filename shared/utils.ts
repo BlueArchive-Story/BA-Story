@@ -189,10 +189,14 @@ export function getResourcesUrl(type: ResourcesTypes, arg: string): string {
     case "voiceKr":
       return `${dataUrl}/Audio/VoiceKr/${arg}.${oggAudioType}`;
     case "characterSpine": {
-      const temp = String(arg).split("/");
-      let id = temp.pop();
-      id = id?.replace("CharacterSpine_", "");
-      if (id?.endsWith("ND")) id = id.slice(0, -2);
+      const resourceName = String(arg ?? "").trim();
+      if (!resourceName) return "";
+      const temp = resourceName.split("/");
+      let id = temp.pop()?.trim();
+      if (!id) return "";
+      id = id.replace(/^CharacterSpine_/i, "");
+      if (id.endsWith("ND")) id = id.slice(0, -2);
+      if (!id) return "";
       const filename = `${id}_spr`;
       const directory = filename.toLowerCase();
       const characterRoot = pcMode ? "02_Character_PC" : "02_Character";

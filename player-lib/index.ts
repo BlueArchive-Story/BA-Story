@@ -62,6 +62,7 @@ let autoRetryTimer: ReturnType<typeof setTimeout> | undefined;
 let stopAutoModeWatch: (() => void) | undefined;
 
 export async function checkloadAssetAlias(alias: string, url: string, trackInStoryLoad = true) {
+  if (!url?.trim() || /\/02_Character(?:_PC)?\/_spr\/_spr\.(?:skel|atlas)(?:[?#].*)?$/i.test(url)) return Promise.resolve();
   if (resourcesLoader.loadedList.includes(alias)) return Promise.resolve();
   const cooldownUntil = assetFailureCooldown.get(alias) || 0;
   if (cooldownUntil > Date.now()) {

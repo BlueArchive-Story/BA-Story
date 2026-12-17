@@ -247,16 +247,18 @@ const StoryRawUnitParserUnit: IStoryRawUnitParserUnit = {
             avatarUrl,
           };
         }
-        unit.characters.push({
-          CharacterName,
-          position: Number(match[1]),
-          face: match[3],
-          highlight: Boolean(match[4]),
-          //添加全息人物特效
-          signal: characterInfo.Shape === "Signal",
-          spineUrl,
-          effects: [],
-        });
+        if (spineUrl) {
+          unit.characters.push({
+            CharacterName,
+            position: Number(match[1]),
+            face: match[3],
+            highlight: Boolean(match[4]),
+            //添加全息人物特效
+            signal: characterInfo.Shape === "Signal",
+            spineUrl,
+            effects: [],
+          });
+        }
       } else {
         console.log(rawUnit);
         console.log(currentIndex);
