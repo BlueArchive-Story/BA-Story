@@ -163,10 +163,10 @@ export function getResourcesUrl(type: ResourcesTypes, arg: string): string {
       return `${dataUrl}/UIs/03_Scenario/03_Emoticon/${arg}`;
     case "emotionSound":
       return `${dataUrl}/Audio/Sound/${arg}.wav`;
-    case "l2dVoice": {
+    case "CharacterVoice": {
       const voiceDirectory = arg.replace(/(?:.*\/)?([A-Z0-9]*)_MemorialLobby.*/i, "JP_$1");
       const voiceFilename = arg.split("/").pop();
-      return `${dataUrl}/Audio/VoiceJp/Character_voice/${voiceDirectory}/${voiceFilename}.${oggAudioType}`;
+      return `${dataUrl}/Audio/VOC_JP/${voiceDirectory}/${voiceFilename}.${oggAudioType}`;
     }
     case "l2dSpine":
       return `${dataUrl}/UIs/03_Scenario/03_MemoryLobbies/${arg}/${arg}.skel`;

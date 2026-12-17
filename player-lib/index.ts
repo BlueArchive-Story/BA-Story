@@ -956,10 +956,10 @@ export const resourcesLoader = {
   /**
    * 添加l2d语音
    */
-  async loadL2dVoice(audioEvents: EventData[]): Promise<void> {
+  async loadCharacterVoice(audioEvents: EventData[]): Promise<void> {
     const audios = audioEvents
       .filter(it => it.name.includes("MemorialLobby") && !unexistL2dSoundEvent.includes(it.name))
-      .map(it => utils.getResourcesUrl("l2dVoice", it.name));
+      .map(it => utils.getResourcesUrl("CharacterVoice", it.name));
     await Promise.all(audios.map(audio => checkloadAssetAlias(audio, audio, false)));
   },
 
@@ -1495,7 +1495,7 @@ async function loadAsset(param: IAddOptions) {
     const result = await loadPixiAssetWithRetry(param.alias, param.src);
     const spine = Spine.from({ skeleton: param.src, atlas: atlasUrl });
     const eventsList = spine.state.data.skeletonData.events;
-    if (eventsList && Array.isArray(eventsList)) await resourcesLoader.loadL2dVoice(eventsList);
+    if (eventsList && Array.isArray(eventsList)) await resourcesLoader.loadCharacterVoice(eventsList);
     return result;
   }
   return loadPixiAssetWithRetry(param.alias, param.src);

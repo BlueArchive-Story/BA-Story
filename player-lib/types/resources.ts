@@ -10,7 +10,7 @@ export type ResourcesTypes =
   | "emotionSound"
   | "l2dSpine"
   | "spineBgSC"
-  | "l2dVoice"
+  | "CharacterVoice"
   | "excel"
   | "bgm"
   | "sound"
