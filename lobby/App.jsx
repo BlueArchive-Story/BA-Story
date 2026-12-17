@@ -516,7 +516,7 @@ export function App({ active = true } = {}) {
     const startupImages = [
       ...LOADING_AVATAR_URLS.map((url, index) => ({ url, fallbackUrl: LOADING_AVATAR_LOCAL_URLS[index], type: "avatar", index })),
       ...LOADING_BACKGROUND_URLS.map((url, index) => ({ url, fallbackUrl: LOADING_BACKGROUND_LOCAL_URLS[index], type: "background", index })),
-      ...["Common_Icon_ZoomChar.png", "Common_Btn_Blue.png", "Common_Btn_Gray.png"].map(name => ({ url: `${assetBase}assets/${name}`, fallbackUrl: "", type: "asset" })),
+      ...["Common_Icon_ZoomChar.png?v=2", "Common_Skip_Icon.png", "Common_UIHide_Icon.png", "Common_UIHide_Icon2.png", "Common_Btn_Blue.png", "Common_Btn_Gray.png"].map(name => ({ url: `${assetBase}assets/${name}`, fallbackUrl: "", type: "asset" })),
     ];
     let criticalDone = 0;
     const criticalTotal = startupImages.length + 1;

@@ -1,6 +1,7 @@
 <template>
   <div
     class="text-container"
+    :class="{ 'ui-hidden': uiHidden }"
     :style="{
       height: `${playerHeight}px`,
       '--standard-font-size': standardFontSize,
@@ -297,6 +298,7 @@ import { useThrottleFn } from "@vueuse/core";
 
 const state = useUiState();
 const endingVisible = ref(false);
+const uiHidden = ref(false);
 const endingText = ref("");
 const endingOverlay = ref<HTMLElement>();
 const endingLabel = ref<HTMLElement>();
@@ -982,7 +984,19 @@ function doPreventInteract() {
 function exitPreventInteract() {
   preventInteract.value = false;
 }
+function handleUiVisibilityChange(hidden: boolean) {
+  uiHidden.value = hidden;
+}
+function handleUiHiddenClick(event: MouseEvent) {
+  if (!uiHidden.value) return;
+  const target = event.target;
+  if (!(target instanceof Element) || !target.closest("#player")) return;
+  event.preventDefault();
+  event.stopPropagation();
+  eventBus.emit("uiVisibilityChange", false);
+}
 function simulateUiClick() {
+  if (uiHidden.value) return;
   // 导致onStContainerClick和simulateUiClick事件重复发送
   if (stText.value.length > 0) {
     return;
@@ -1027,6 +1041,8 @@ function handleShowEnding(value: string) {
   });
 }
 onMounted(() => {
+  document.addEventListener("click", handleUiHiddenClick, true);
+  eventBus.on("uiVisibilityChange", handleUiVisibilityChange);
   eventBus.on("showEnding", handleShowEnding);
   eventBus.on("option", doPreventInteract);
   eventBus.on("select", exitPreventInteract);
@@ -1052,6 +1068,8 @@ onMounted(() => {
   window.addEventListener("ba-story-resource-fatal", handleResourceFatal);
 });
 onUnmounted(() => {
+  document.removeEventListener("click", handleUiHiddenClick, true);
+  eventBus.off("uiVisibilityChange", handleUiVisibilityChange);
   titleFrameCleanup?.();
   titleFrameCleanup = undefined;
   setNextEpisodeTransitionActive(false);
@@ -1120,6 +1138,10 @@ $st-tooltip-z-index: 10;
 $text-outline: -1px 0 black, 0 1px black, 1px 0 black, 0 -1px black;
 * {
   box-sizing: border-box;
+}
+
+.text-container.ui-hidden .dialog {
+  display: none !important;
 }
 
 .dialog {

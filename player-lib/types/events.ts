@@ -26,6 +26,7 @@ export type Events = {
    */
   hide: undefined;
   hideAllUI: undefined;
+  uiVisibilityChange: boolean;
   endingDone: undefined;
   /**
    * 参数是原来的宽度大小

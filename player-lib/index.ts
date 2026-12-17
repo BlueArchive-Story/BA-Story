@@ -277,6 +277,20 @@ export const eventEmitter = {
         }
       }
     );
+    eventBus.on("uiVisibilityChange", hidden => {
+      if (!hidden) return;
+      autoMode.value = false;
+      storyHandler.stopAuto();
+      if (autoModeStartTimer !== undefined) {
+        clearTimeout(autoModeStartTimer);
+        autoModeStartTimer = undefined;
+      }
+      if (textDoneTimer !== undefined) {
+        clearTimeout(textDoneTimer);
+        textDoneTimer = undefined;
+        eventEmitter.textDone = true;
+      }
+    });
     eventBus.on("skip", () => storyHandler.end());
     eventBus.on("playVoiceJPDone", async () => {
       if (storyHandler.auto) {

@@ -2,7 +2,7 @@ import React from "react";
 import { createPortal } from "react-dom";
 import { ArrowUp } from "lucide-react";
 
-const zoomCharIconUrl = `${import.meta.env.BASE_URL}assets/Common_Icon_ZoomChar.png`;
+const zoomCharIconUrl = `${import.meta.env.BASE_URL}assets/Common_Icon_ZoomChar.png?v=2`;
 
 export function OrientationOverlay({ t, onEnterLandscape, busy = false, backgroundUrl }) {
   if (typeof document === "undefined") return null;

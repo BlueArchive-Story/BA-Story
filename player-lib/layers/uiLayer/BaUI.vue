@@ -26,6 +26,7 @@ const forceShowMenu = ref(false);
 const showSubMenu = ref(false);
 const disableMenuButton = ref(false);
 const hideAllUI = ref(false);
+const uiHidden = ref(false);
 const isVideoPlaying = ref(false);
 const handleVideoStart = () => {
   isVideoPlaying.value = true;
@@ -90,6 +91,14 @@ watch(showStoryLog, () => {
   eventBus.emit("isStoryLogShow", showStoryLog.value);
 });
 
+function handleUiVisibilityChange(hidden: boolean) {
+  uiHidden.value = hidden;
+  if (hidden) {
+    showSubMenu.value = false;
+    clearTimeout(btnMenuTimer);
+  }
+}
+eventBus.on("uiVisibilityChange", handleUiVisibilityChange);
 eventBus.on("hidemenu", () => {
   showMenu.value = false;
 });
@@ -123,6 +132,10 @@ function handleBtnSkipSummary() {
 function handleSummaryConfirm() {
   showSummary.value = false;
   window.dispatchEvent(new CustomEvent("ba-story-player-exit"));
+}
+function handleBtnUiHide() {
+  eventBus.emit("playOtherSounds", "select");
+  eventBus.emit("uiVisibilityChange", true);
 }
 function handleBtnSetting() {
   eventBus.emit("playOtherSounds", "select");
@@ -254,6 +267,7 @@ onMounted(() => {
   }
 });
 onUnmounted(() => {
+  eventBus.off("uiVisibilityChange", handleUiVisibilityChange);
   eventBus.off("popupVideo", handleVideoStart);
   eventBus.off("popupVideoDone", handleVideoDone);
 });
@@ -271,7 +285,7 @@ function getI18n(key: string) {
     tabindex="0"
   >
     <div
-      v-if="!hideAllUI && !isVideoPlaying"
+      v-if="!hideAllUI && !uiHidden && !isVideoPlaying"
       class="right-top"
       :style="{ opacity: showMenu || forceShowMenu ? 1 : 0 }"
       ref="rightTop"
@@ -294,7 +308,18 @@ function getI18n(key: string) {
       </div>
 
       <Transition>
-        <div class="baui-menu-options lean-rect" v-if="showSubMenu">
+        <div class="baui-menu-options" v-if="showSubMenu">
+          <button
+            class="button-nostyle ba-menu-option"
+            @click="handleBtnUiHide"
+            @mousedown="handleBtnMouseDown"
+            @touchstart="handleBtnMouseDown"
+            @touchend="handleBtnMouseUp"
+            @mouseup="handleBtnMouseUp"
+            @mouseleave="handleBtnMouseUp"
+          >
+            <img draggable="false" :src="`${publicAssetBase}assets/${uiHidden ? 'Common_UIHide_Icon2.png' : 'Common_UIHide_Icon.png'}`" />
+          </button>
           <button
             class="button-nostyle ba-menu-option"
             @click="handleBtnSetting"
@@ -326,7 +351,7 @@ function getI18n(key: string) {
             @mouseup="handleBtnMouseUp"
             @mouseleave="handleBtnMouseUp"
           >
-            <img draggable="false" :src="`${publicAssetBase}assets/fast-forward.svg`" />
+            <img draggable="false" :src="`${publicAssetBase}assets/Common_Skip_Icon.png`" />
           </button>
         </div>
       </Transition>
@@ -390,9 +415,6 @@ function getI18n(key: string) {
   cursor: inherit;
 }
 
-.lean-rect {
-  transform: skew(-10deg);
-}
 
 .button-nostyle {
   margin: 0;
@@ -478,7 +500,7 @@ function getI18n(key: string) {
   }
 
   .baui-menu-options {
-    $btn-size: 3;
+    $btn-size: 4;
     grid-gap: 0.5em;
     display: grid;
     grid-template-columns: repeat($btn-size, 1fr);
@@ -493,6 +515,8 @@ function getI18n(key: string) {
 
     .ba-menu-option {
       display: block;
+      transform: skew(-10deg) scale(0.97);
+      transform-origin: center;
       transition: background-color 0.3s ease-out;
       border-radius: 0.1875em;
       background-color: #2c4565;
@@ -510,6 +534,7 @@ function getI18n(key: string) {
         max-width: 100%;
         object-fit: contain;
         margin: 0 auto;
+        transform: skew(10deg);
       }
     }
   }
