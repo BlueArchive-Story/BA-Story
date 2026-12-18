@@ -7,14 +7,14 @@ const zoomCharIconUrl = `${import.meta.env.BASE_URL}assets/Common_Icon_ZoomChar.
 export function OrientationOverlay({ t, onEnterLandscape, busy = false, backgroundUrl }) {
   if (typeof document === "undefined") return null;
   return createPortal(
-    <div className="orientation-screen" style={backgroundUrl ? { backgroundImage: `url("${backgroundUrl}")` } : undefined} role="dialog" aria-modal="true">
-      <div className="orientation-content">
-        <div className="orientation-icon">
-          <img className="orientation-icon-image" src={zoomCharIconUrl} alt="" draggable="false" />
+    <div className="ba-orientation-screen" style={backgroundUrl ? { backgroundImage: `url("${backgroundUrl}")` } : undefined} role="dialog" aria-modal="true">
+      <div className="ba-orientation-content">
+        <div className="ba-orientation-icon">
+          <img className="ba-orientation-icon-image" src={zoomCharIconUrl} alt="" draggable="false" />
         </div>
-        <div className="orientation-title">{t.rotateTitle}</div>
-        <div className="orientation-description">{t.rotateDesc}</div>
-        <button className="landscape-button" type="button" onClick={onEnterLandscape} disabled={busy} style={busy ? { opacity: 0.65, cursor: "wait" } : undefined}>
+        <div className="ba-orientation-title">{t.rotateTitle}</div>
+        <div className="ba-orientation-description">{t.rotateDesc}</div>
+        <button className="ba-landscape-button" type="button" onClick={onEnterLandscape} disabled={busy} style={busy ? { opacity: 0.65, cursor: "wait" } : undefined}>
           <ArrowUp size={20} /> {t.rotateButton}
         </button>
       </div>

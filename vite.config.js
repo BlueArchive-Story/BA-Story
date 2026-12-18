@@ -1,46 +1,112 @@
-import { resolve } from "path";
-import { defineConfig } from "vite";
-import react from "@vitejs/plugin-react";
-import vue from "@vitejs/plugin-vue";
-import AutoImport from "unplugin-auto-import/vite";
-import Components from "unplugin-vue-components/vite";
-import { ElementPlusResolver } from "unplugin-vue-components/resolvers";
-import ElementPlus from "unplugin-element-plus/vite";
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { extname, relative, resolve, sep } from 'node:path';
+import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
+import vue from '@vitejs/plugin-vue';
+import AutoImport from 'unplugin-auto-import/vite';
+import Components from 'unplugin-vue-components/vite';
+import { ElementPlusResolver } from 'unplugin-vue-components/resolvers';
+import ElementPlus from 'unplugin-element-plus/vite';
+
+const root = import.meta.dirname;
+const privateRoot = resolve(process.cwd(), process.env.YOSTAR_PRIVATE_PATH || '../ba-story-yostar-private');
+const privateAdapter = resolve(privateRoot, 'client/adapter.ts');
+const privatePlugin = resolve(privateRoot, 'server/plugin.mjs');
+const hasPrivateAuth = existsSync(privateAdapter) && existsSync(privatePlugin);
+const privatePublicRoot = resolve(privateRoot, 'public');
+const mimeTypes = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.svg': 'image/svg+xml',
+  '.gif': 'image/gif',
+  '.woff2': 'font/woff2',
+  '.ttf': 'font/ttf'
+};
+
+function listFiles(directory) {
+  if (!existsSync(directory)) return [];
+  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    const path = resolve(directory, entry.name);
+    return entry.isDirectory() ? listFiles(path) : [path];
+  });
+}
+
+function privateAuthAssets() {
+  if (!hasPrivateAuth) return { name: 'private-auth-assets-disabled' };
+  return {
+    name: 'private-auth-assets',
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        let pathname;
+        try { pathname = decodeURIComponent(new URL(req.url || '/', 'http://localhost').pathname); }
+        catch { next(); return; }
+        const prefixes = ['/assets/native/', '/geetest/'];
+        const prefix = prefixes.find((item) => pathname.startsWith(item));
+        if (!prefix) { next(); return; }
+        const candidate = resolve(privatePublicRoot, `.${pathname}`);
+        if (!candidate.startsWith(`${privatePublicRoot}${sep}`)) { next(); return; }
+        try {
+          if (!statSync(candidate).isFile()) { next(); return; }
+          res.statusCode = 200;
+          res.setHeader('Content-Type', mimeTypes[extname(candidate)] || 'application/octet-stream');
+          res.setHeader('Cache-Control', 'no-cache');
+          res.end(readFileSync(candidate));
+        } catch { next(); }
+      });
+    },
+    generateBundle() {
+      const assets = [resolve(privatePublicRoot, 'assets/native'), resolve(privatePublicRoot, 'geetest')];
+      for (const directory of assets) {
+        for (const file of listFiles(directory)) {
+          const fileName = relative(privatePublicRoot, file).split(sep).join('/');
+          this.emitFile({ type: 'asset', fileName, source: readFileSync(file) });
+        }
+      }
+    }
+  };
+}
 
 export default defineConfig({
-  base: "./",
+  base: './',
   plugins: [
     react(),
     vue(),
-    AutoImport({
-      resolvers: [ElementPlusResolver()],
-    }),
-    Components({
-      resolvers: [ElementPlusResolver()],
-    }),
-    ElementPlus({
-      useSource: true,
-    }),
+    AutoImport({ resolvers: [ElementPlusResolver()] }),
+    Components({ resolvers: [ElementPlusResolver()] }),
+    ElementPlus({ useSource: true }),
+    privateAuthAssets()
   ],
   resolve: {
+    dedupe: ['react', 'react-dom'],
     alias: {
-      "@": resolve(import.meta.dirname, "./player-lib"),
-      "@assets": resolve(import.meta.dirname, "./lobby/player-scss"),
-    },
+      '@private-auth/client': hasPrivateAuth ? privateAdapter : resolve(root, './integrations/yostar/disabled-client.ts'),
+      '@': resolve(root, './player-lib'),
+      '@assets': resolve(root, './lobby/player-scss')
+    }
+  },
+  server: {
+    fs: { allow: hasPrivateAuth ? [root, privateRoot] : [root] }
   },
   css: {
     preprocessorOptions: {
       scss: {
         additionalData: '@use "@assets/index.scss" as *;',
-        api: "modern-compiler",
-      },
-    },
+        api: 'modern-compiler'
+      }
+    }
   },
   build: {
     rollupOptions: {
       input: {
-        main: resolve(import.meta.dirname, "index.html"),
-      },
-    },
-  },
+        main: resolve(root, 'index.html')
+      }
+    }
+  }
 });

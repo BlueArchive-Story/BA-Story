@@ -1,14 +1,16 @@
 {
-  "name": "story-page-replica",
+  "name": "ba-story-public",
   "private": true,
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "node server/index.mjs --dev",
     "build": "vite build",
-    "preview": "vite preview",
+    "preview": "node server/index.mjs --prod",
     "build:data-db": "node scripts/build-data-db.mjs",
-    "dev:test": "vite --open /test.html"
+    "dev:test": "node server/index.mjs --dev",
+    "start": "node server/index.mjs --prod",
+    "check:public": "node scripts/check-public-separation.mjs"
   },
   "dependencies": {
     "@esotericsoftware/spine-pixi-v7": "~4.2.70",
@@ -54,5 +56,8 @@
     "esbuild@0.21.5": true,
     "@parcel/watcher@2.6.0": true,
     "vue-demi@0.14.10": true
+  },
+  "engines": {
+    "node": ">=20.19.0"
   }
 }

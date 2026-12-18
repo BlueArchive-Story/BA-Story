@@ -5,6 +5,7 @@ import BaTabPanel from "../BaTab/BaTabPanel.vue";
 import BaTabs from "../BaTab/BaTabs.vue";
 import { Language } from "@/types/store";
 import BaPlayerSettingAbout from "./BaPlayerSettingAbout.vue";
+import BaLoginAccount from "./BaLoginAccount.vue";
 import BaPlayerSettingGame from "./BaPlayerSettingGame.vue";
 import BaPlayerSettingPlaying from "./BaPlayerSettingPlaying.vue";
 import BaPlayerSettingVolume from "./BaPlayerSettingVolume.vue";
@@ -24,6 +25,9 @@ const language = inject<Ref<Language>>("language", ref("Cn" as Language));
       </BaTabPanel>
       <BaTabPanel name="playing" :label="getUiI18n('playing', language)">
         <BaPlayerSettingPlaying />
+      </BaTabPanel>
+      <BaTabPanel name="loginAccount" label="登录账号">
+        <BaLoginAccount />
       </BaTabPanel>
       <BaTabPanel name="about" :label="getUiI18n('about', language)">
         <BaPlayerSettingAbout />

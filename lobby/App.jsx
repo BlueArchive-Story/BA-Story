@@ -129,6 +129,9 @@ export function App({ active = true } = {}) {
   const [userName, setUserNameState] = useState(() => {
     try { return localStorage.getItem("ba-story-user-name") || "sensei"; } catch { return "sensei"; }
   });
+  const [accountLoggedIn, setAccountLoggedIn] = useState(false);
+  const accountAuthEventSeenRef = useRef(false);
+  const effectiveUserName = accountLoggedIn ? "" : userName;
   const setVoiceLanguage = (value) => {
     const next = ["cn", "jp", "kr"].includes(value) ? value : "jp";
     setVoiceLanguageState(next);
@@ -340,13 +343,24 @@ export function App({ active = true } = {}) {
       setUserNameState(value);
       try { localStorage.setItem("ba-story-user-name", value); } catch {}
     };
+    const onAccountAuthChange = (event) => {
+      accountAuthEventSeenRef.current = true;
+      setAccountLoggedIn(Boolean(event.detail?.authenticated));
+    };
+    let active = true;
     window.addEventListener("ba-story-language-change", onLanguageChange);
     window.addEventListener("ba-story-voice-language-change", onVoiceLanguageChange);
     window.addEventListener("ba-story-user-name-change", onUserNameChange);
+    window.addEventListener("ba-story-account-auth-change", onAccountAuthChange);
+    void fetch("/api/auth/session", { credentials: "same-origin", cache: "no-store" }).then(response => response.ok ? response.json() : null).then(data => {
+      if (active && data && !accountAuthEventSeenRef.current) setAccountLoggedIn(Boolean(data.authenticated));
+    }).catch(() => {});
     return () => {
+      active = false;
       window.removeEventListener("ba-story-language-change", onLanguageChange);
       window.removeEventListener("ba-story-voice-language-change", onVoiceLanguageChange);
       window.removeEventListener("ba-story-user-name-change", onUserNameChange);
+      window.removeEventListener("ba-story-account-auth-change", onAccountAuthChange);
     };
   }, []);
 
@@ -1014,7 +1028,7 @@ export function App({ active = true } = {}) {
           });
         }}
       />
-      {storyInfoSelection && <StoryInfoModal story={storyInfoSelection.story} episode={storyInfoSelection.episode} language={language} userName={userName} onClose={() => setStoryInfoSelection(null)} onEnter={(story, episode) => { stopMenuAudio(); playButtonTouchSound(); setStoryInfoSelection(null); void loadAndPlayEpisode(story, episode); }} />}
+      {storyInfoSelection && <StoryInfoModal story={storyInfoSelection.story} episode={storyInfoSelection.episode} language={language} userName={effectiveUserName} onClose={() => setStoryInfoSelection(null)} onEnter={(story, episode) => { stopMenuAudio(); playButtonTouchSound(); setStoryInfoSelection(null); void loadAndPlayEpisode(story, episode); }} />}
     </div>}
     {!mainStoryOpen && <Header t={(archiveOpen || affinityStoryOpen || workStoryOpen || eventStoryOpen) ? { ...t, pageTitle: t.archiveTitle } : groupStoryOpen ? { ...t, pageTitle: miniStoryMode ? t.affinity : (clubDetailOpen ? t.clubDetailTitle : t.clubTitle) } : t} language={language} voiceLanguage={voiceLanguage} onHome={returnToScenarioMenu}/>}
       <section key={sceneEntryKey} className={`story-layout ${mainStoryOpen || archiveOpen || affinityStoryOpen || workStoryOpen || eventStoryOpen ? "story-layout-hidden" : ""}`} aria-label={t.pageTitle}>
@@ -1087,25 +1101,25 @@ export function App({ active = true } = {}) {
       </>}
       {(workStoryOpen || eventStoryOpen) && !workDetailOpen && <>
         <button className="story-list-back-button archive-back-button" type="button" onClick={returnToScenarioMenu} aria-label={t.back}><ArrowLeft size={34} strokeWidth={2.3} /></button>
-        <StoryListPanel pageIndex={storyPageIndex} language={language} flipPhase={flipPhase} flipDirection={flipDirection} onStorySelect={(story) => openWorkDetail(story, eventStoryOpen ? "event" : "work")} onCardClickSound={playButtonTouchSound} storyType={eventStoryOpen ? "event" : "work"} userName={userName} />
+        <StoryListPanel pageIndex={storyPageIndex} language={language} flipPhase={flipPhase} flipDirection={flipDirection} onStorySelect={(story) => openWorkDetail(story, eventStoryOpen ? "event" : "work")} onCardClickSound={playButtonTouchSound} storyType={eventStoryOpen ? "event" : "work"} userName={effectiveUserName} />
         {storyPageIndex > 0 && <button className={`story-list-prev-page-button ${flipPhase ? "is-flipping" : ""}`} type="button" onClick={() => flipStoryPage("previous")} aria-label={t.previousPage} disabled={Boolean(flipPhase)}><img className="story-page-arrow-icon" src="./assets/Common_Btn_Arrow.png" alt="" draggable="false" /></button>}
         {storyPageIndex < (eventStoryOpen ? EVENT_STORY_PAGES_BY_PAGE.length : WORK_STORY_PAGES_BY_PAGE.length) - 1 && <button className={`story-list-next-button ${flipPhase ? "is-flipping" : ""}`} type="button" onClick={() => flipStoryPage("next")} aria-label={t.nextPage} disabled={Boolean(flipPhase)}><img className="story-page-arrow-icon is-next" src="./assets/Common_Btn_Arrow.png" alt="" draggable="false" /></button>}
       </>}
       {(workStoryOpen || eventStoryOpen) && workDetailOpen && <>
         <button className="story-list-back-button archive-back-button" type="button" onClick={closeWorkDetail} aria-label={t.back}><ArrowLeft size={34} strokeWidth={2.3} /></button>
-        <StoryDetailPanel story={selectedWorkStory} pageIndex={storyPageIndex} language={language} onBack={closeWorkDetail} storyType={eventStoryOpen ? "event" : "work"} userName={userName} onEpisodeSelect={(story, episode) => { stopMenuAudio(); playButtonTouchSound(); void loadAndPlayEpisode(story, episode); }} />
-        {storyInfoSelection && <StoryInfoModal story={storyInfoSelection.story} episode={storyInfoSelection.episode} language={language} userName={userName} onClose={() => setStoryInfoSelection(null)} onEnter={(story, episode) => { stopMenuAudio(); playButtonTouchSound(); setStoryInfoSelection(null); void loadAndPlayEpisode(story, episode); }} />}
+        <StoryDetailPanel story={selectedWorkStory} pageIndex={storyPageIndex} language={language} onBack={closeWorkDetail} storyType={eventStoryOpen ? "event" : "work"} userName={effectiveUserName} onEpisodeSelect={(story, episode) => { stopMenuAudio(); playButtonTouchSound(); void loadAndPlayEpisode(story, episode); }} />
+        {storyInfoSelection && <StoryInfoModal story={storyInfoSelection.story} episode={storyInfoSelection.episode} language={language} userName={effectiveUserName} onClose={() => setStoryInfoSelection(null)} onEnter={(story, episode) => { stopMenuAudio(); playButtonTouchSound(); setStoryInfoSelection(null); void loadAndPlayEpisode(story, episode); }} />}
       </>}
       {groupStoryOpen && !clubDetailOpen && (<>
         <button className="story-list-back-button" type="button" onClick={returnToScenarioMenu} aria-label={t.back}><ArrowLeft size={34} strokeWidth={2.3} /></button>
-        <StoryListPanel pageIndex={storyPageIndex} language={language} flipPhase={flipPhase} flipDirection={flipDirection} onStorySelect={(story) => openStoryDetail(story, miniStoryMode ? "mini" : "club")} onCardClickSound={playButtonTouchSound} storyType={miniStoryMode ? "mini" : "club"} userName={userName} />
+        <StoryListPanel pageIndex={storyPageIndex} language={language} flipPhase={flipPhase} flipDirection={flipDirection} onStorySelect={(story) => openStoryDetail(story, miniStoryMode ? "mini" : "club")} onCardClickSound={playButtonTouchSound} storyType={miniStoryMode ? "mini" : "club"} userName={effectiveUserName} />
         {storyPageIndex > 0 && <button className={`story-list-prev-page-button ${flipPhase ? "is-flipping" : ""}`} type="button" onClick={() => flipStoryPage("previous")} aria-label={t.previousPage} disabled={Boolean(flipPhase)}><img className="story-page-arrow-icon" src="./assets/Common_Btn_Arrow.png" alt="" draggable="false" /></button>}
         {storyPageIndex < (miniStoryMode ? MINI_STORY_PAGES.length : CLUB_STORY_PAGES.length) - 1 && <button className={`story-list-next-button ${flipPhase ? "is-flipping" : ""}`} type="button" onClick={() => flipStoryPage("next")} aria-label={t.nextPage} disabled={Boolean(flipPhase)}><img className="story-page-arrow-icon is-next" src="./assets/Common_Btn_Arrow.png" alt="" draggable="false" /></button>}
       </>)}
       {groupStoryOpen && clubDetailOpen && <>
         <button className="story-list-back-button" type="button" onClick={closeStoryDetail} aria-label={t.back}><ArrowLeft size={34} strokeWidth={2.3} /></button>
-        <StoryDetailPanel story={selectedStory} pageIndex={storyPageIndex} language={language} onBack={closeStoryDetail} storyType={miniStoryMode ? "mini" : "club"} userName={userName} onEpisodeSelect={(story, episode) => setStoryInfoSelection({ story, episode })} />
-        {storyInfoSelection && <StoryInfoModal story={storyInfoSelection.story} episode={storyInfoSelection.episode} language={language} userName={userName} onClose={() => setStoryInfoSelection(null)} onEnter={(story, episode) => { stopMenuAudio(); playButtonTouchSound(); setStoryInfoSelection(null); void loadAndPlayEpisode(story, episode); }} />}
+        <StoryDetailPanel story={selectedStory} pageIndex={storyPageIndex} language={language} onBack={closeStoryDetail} storyType={miniStoryMode ? "mini" : "club"} userName={effectiveUserName} onEpisodeSelect={(story, episode) => setStoryInfoSelection({ story, episode })} />
+        {storyInfoSelection && <StoryInfoModal story={storyInfoSelection.story} episode={storyInfoSelection.episode} language={language} userName={effectiveUserName} onClose={() => setStoryInfoSelection(null)} onEnter={(story, episode) => { stopMenuAudio(); playButtonTouchSound(); setStoryInfoSelection(null); void loadAndPlayEpisode(story, episode); }} />}
       </>}
       {playingStorySelection && loadedStoryData && <StoryPlayer
         className="ba-story-player-page"
@@ -1116,7 +1130,7 @@ export function App({ active = true } = {}) {
         height={720}
         language={({ cn: "Cn", en: "En", jp: "Jp", tw: "Tw", kr: "Kr", th: "Th" })[language] || "Cn"}
         voiceLanguage={voiceLanguage}
-        userName={userName}
+        userName={effectiveUserName}
         storySummary={{
           chapterName: playingStorySelection.episode?.segments?.[playingStorySelection.groupIndex]?.title || playingStorySelection.episode?.title || playingStorySelection.story?.title || "剧情",
           summary: playingStorySelection.episode?.segments?.[playingStorySelection.groupIndex] ? playingStorySelection.episode.segments[playingStorySelection.groupIndex].description : (playingStorySelection.episode?.description || `${playingStorySelection.episode?.title || playingStorySelection.story?.title || "剧情"}。`)
