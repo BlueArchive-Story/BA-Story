@@ -185,7 +185,6 @@ export function App({ active = true } = {}) {
   const [loadingComplete, setLoadingComplete] = useState(false);
   const [dataDBReady, setDataDBReady] = useState(false);
   const [dataDBError, setDataDBError] = useState("");
-  const [dataDBRetryKey, setDataDBRetryKey] = useState(0);
   const [dataDBLoadingText, setDataDBLoadingText] = useState("Loading fonts...");
   const [loadingAvatarIndex, setLoadingAvatarIndex] = useState(0);
   const [loadingAvatarUrls, setLoadingAvatarUrls] = useState(LOADING_AVATAR_URLS);
@@ -604,7 +603,7 @@ export function App({ active = true } = {}) {
     return () => { alive = false; };
   }, [fontReady, mainResourcesLoaded]);
 
-  // 最后阶段才请求 DB.hash / DB；字体和启动画面资源均就绪前不会触发任何数据库请求。
+  // 最后阶段才请求 DB.manifest.json / DB；字体和启动画面资源均就绪前不会触发任何数据库请求。
   useEffect(() => {
     if (!fontReady || !mainResourcesLoaded) return;
     let alive = true;
@@ -622,7 +621,7 @@ export function App({ active = true } = {}) {
     };
     const stageLabels = {
       "checking-cache": "Checking local database...",
-      "checking-version": "Checking database version...",
+      "checking-version": "Loading DB.manifest.json...",
       verifying: "Verifying database integrity...",
       downloading: "Downloading database...",
       decompressing: "Decompressing database...",
@@ -650,7 +649,7 @@ export function App({ active = true } = {}) {
       publishLoadingProgress();
       setDataDBReady(true);
       setDataDBLoadingText(status.stale ? "Using cached database (offline)..." : "Database ready");
-      console.info(`[Data DB] 已就绪：${status.fileCount} 个 JSON；SHA-256=${status.hash}${status.cached ? "（本地缓存）" : "（刚刚更新）"}${status.stale ? "；当前使用离线旧版本" : ""}`);
+      console.info(`[Data DB] 已就绪：${status.fileCount} 个 JSON；普通 JSON SHA-256=${status.mainHash}；ScenarioScript SHA-256=${status.scenarioHash}${status.cached ? "（本地缓存）" : "（刚刚更新）"}${status.stale ? "；当前使用离线旧版本" : ""}`);
     }).catch(error => {
       if (!alive) return;
       const detail = String(error?.message || error || "Unknown error");
@@ -659,7 +658,7 @@ export function App({ active = true } = {}) {
       console.error("剧情数据库启动失败：", error);
     });
     return () => { alive = false; };
-  }, [dataDBRetryKey, fontReady, mainResourcesLoaded]);
+  }, [fontReady, mainResourcesLoaded]);
 
   useEffect(() => {
     if (!mainResourcesLoaded || !fontReady || !dataDBReady) return;
@@ -982,7 +981,7 @@ export function App({ active = true } = {}) {
           <div className="loading-status" aria-live="polite">{dataDBLoadingText}</div>
           <div className="percent">{Math.floor(loadingProgress > 100 ? 100 : loadingProgress)}%</div>
           <div className="loading-progress-track" role="progressbar" aria-label="Loading progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.floor(loadingProgress)}><div className="loading-progress-fill" style={{ width: `${Math.min(100, Math.max(0, loadingProgress))}%` }} /></div>
-          {dataDBError && <div className="loading-error" role="alert"><span>{dataDBError}</span><button type="button" onClick={() => setDataDBRetryKey(value => value + 1)}>Retry database</button></div>}
+          {dataDBError && <div className="loading-error" role="alert"><span>{dataDBError}</span></div>}
         </div>
       </main>
     );

@@ -90,9 +90,11 @@ onBeforeUnmount(() => {
     </div>
     <button class="ba-login-account-manage" type="button" @click="openManager">账号管理</button>
     <p v-if="!loginEnabled" class="ba-login-account-note">公开版本不提供账号登录服务，其他功能不受影响。</p>
-    <div v-if="managerOpen" class="ba-login-account-overlay" @click.self="closeManager">
-      <div ref="managerHost" class="ba-login-account-manager-host"></div>
-    </div>
+    <Teleport to="body">
+      <div v-if="managerOpen" class="ba-login-account-overlay" @click.self="closeManager">
+        <div ref="managerHost" class="ba-login-account-manager-host"></div>
+      </div>
+    </Teleport>
   </div>
 </template>
 

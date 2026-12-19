@@ -106,16 +106,30 @@ onMounted(() => {
 .ba-tabs {
   display: flex;
   flex-direction: row;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
   .ba-tabs-side {
+    flex: 0 0 112px;
+    width: 112px;
+    min-width: 112px;
+    max-width: 112px;
     background-color: #c6e9fe;
-    min-width: 80px;
     .ba-tabs-tab-item {
       position: relative;
-      transition: all 0.15s ease-in-out;
-      padding: 8px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex: 0 0 auto;
+      width: 100%;
+      min-height: 40px;
+      box-sizing: border-box;
+      transition: background-color 0.15s ease-in-out, color 0.15s ease-in-out;
+      padding: 8px 6px;
       color: #055f84;
       font-weight: bold;
       text-align: center;
+      white-space: nowrap;
       &.active {
         background-color: white;
         color: #000;
@@ -139,7 +153,8 @@ onMounted(() => {
     }
   }
   .ba-tabs-wrapper {
-    flex: 1;
+    flex: 1 1 0;
+    width: 0;
     min-width: 0;
     min-height: 0;
     overflow: hidden;

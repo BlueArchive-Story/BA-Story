@@ -1,5 +1,5 @@
 /* Persistent Cache-First worker for PNG/JSON; all other resources use normal browser loading. */
-const CACHE_VERSION = "ba-story-cache-v15";
+const CACHE_VERSION = "ba-story-cache-v16";
 const RESOURCE_CACHE = `${CACHE_VERSION}-resources`;
 const IS_DEV_RUNTIME = /^(localhost|127(?:\.\d{1,3}){3}|0\.0\.0\.0|\[::1\])$/i.test(self.location.hostname) || self.location.hostname.endsWith(".localhost") || /^(dev|staging|test|preview)\./i.test(self.location.hostname) || /^(3000|4173|5173|5174|5500|8080|8081|4200|9000)$/.test(self.location.port);
 const inflightRequests = new Map();
@@ -31,7 +31,7 @@ self.addEventListener("activate", event => {
       if (!response || !isCacheableRequest(request, new URL(request.url)) || (!validFailure && !(response.ok || response.type === "opaque"))) await targetCache.delete(request);
       else if (failedExpiry && !validFailure) await targetCache.delete(request);
     }
-    // 旧业务层曾单独使用 v9 缓存；把其中成功的 JSON/PNG 合并到与 Service Worker 共用的 v13 缓存。
+    // 旧业务层曾单独使用 v9 缓存；把其中成功的 JSON/PNG 合并到与 Service Worker 共用的当前资源缓存。
     for (const oldName of names.filter(name => name.startsWith("ba-story-cache-") && name !== RESOURCE_CACHE && name.endsWith("-resources"))) {
       const oldCache = await caches.open(oldName);
       for (const request of await oldCache.keys()) {
@@ -176,8 +176,8 @@ self.addEventListener("fetch", event => {
     return;
   }
   const url = new URL(request.url);
-  // DB.hash 是数据库版本指针，必须每次直达源站；禁止进入 Cache Storage。
-  if (url.hostname === "res.bluearchive.help" && url.pathname === "/image/ba-all-data/data/DB.hash") {
+  // DB.manifest.json 是数据库版本清单，必须每次直达源站；禁止进入 Cache Storage。
+  if (url.pathname.endsWith("/data/DB.manifest.json")) {
     event.respondWith(fetch(request, { cache: "no-store" }));
     return;
   }

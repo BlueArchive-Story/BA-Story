@@ -248,5 +248,7 @@ deploy/
 服务端/
 
 
-ba-story-yostar-private/
-private-auth/
+/ba-story-yostar-private/
+/private-auth/
+/data/
+/deploy/

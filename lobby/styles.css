@@ -696,15 +696,6 @@ button, select {
     text-align: center;
     overflow-wrap: anywhere;
 }
-.loading-wrapper .loading-error button {
-    border: 0;
-    border-radius: 999px;
-    padding: .55em 1.2em;
-    background: #1289f9;
-    color: #fff;
-    font: inherit;
-    cursor: pointer;
-}
 .loading-wrapper .loading-progress-track {
     width: 10em;
     height: .16em;

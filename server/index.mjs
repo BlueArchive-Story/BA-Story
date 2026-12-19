@@ -3,6 +3,8 @@ import { readFile, stat } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { extname, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const privateRoot = resolve(process.cwd(), process.env.YOSTAR_PRIVATE_PATH || '../ba-story-yostar-private');
@@ -13,6 +15,8 @@ const production = process.argv.includes('--prod');
 const distRoot = resolve(root, 'dist');
 const distIndex = resolve(distRoot, 'index.html');
 const port = Number(process.env.PORT || 8787);
+const dataDBOrigin = (process.env.BA_STORY_DATA_URL || 'https://res.bluearchive.help/image/ba-all-data').replace(/\/+$/, '');
+const dataDBFiles = new Set(['DB', 'ScenarioScript.DB']);
 
 if (production && !existsSync(distIndex)) throw new Error('缺少 dist/index.html，请先执行 pnpm build。');
 
@@ -59,9 +63,77 @@ function json(res, status, value, headers = {}) {
   res.end(JSON.stringify(value));
 }
 
+async function proxyDataDB(req, res, url) {
+  if (req.method !== 'GET') {
+    json(res, 405, { message: '仅支持 GET 请求。' }, { Allow: 'GET' });
+    return true;
+  }
+
+  const pathname = url.pathname;
+  const requestedName = pathname === '/api/data-db/manifest'
+    ? 'DB.manifest.json'
+    : pathname.startsWith('/api/data-db/')
+      ? pathname.slice('/api/data-db/'.length)
+      : '';
+
+  if (requestedName !== 'DB.manifest.json' && !dataDBFiles.has(requestedName)) {
+    json(res, 404, { message: '数据库资源不存在。' });
+    return true;
+  }
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 120000);
+
+  try {
+    const upstreamUrl = `${dataDBOrigin}/data/${requestedName}`;
+    const upstream = await fetch(upstreamUrl, {
+      method: 'GET',
+      cache: 'no-store',
+      headers: { Accept: requestedName === 'DB.manifest.json' ? 'application/json' : 'application/octet-stream' },
+      signal: controller.signal
+    });
+    const headers = {
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+      'Content-Type': upstream.headers.get('content-type') || (requestedName === 'DB.manifest.json' ? 'application/json; charset=utf-8' : 'application/octet-stream')
+    };
+    const contentLength = upstream.headers.get('content-length');
+    const lastModified = upstream.headers.get('last-modified');
+    const etag = upstream.headers.get('etag');
+    if (contentLength) headers['Content-Length'] = contentLength;
+    if (lastModified) headers['Last-Modified'] = lastModified;
+    if (etag) headers.ETag = etag;
+    res.writeHead(upstream.status, headers);
+    if (!upstream.body) {
+      res.end();
+      return true;
+    }
+    await pipeline(Readable.fromWeb(upstream.body), res);
+    return true;
+  } catch (error) {
+    if (!res.headersSent) {
+      const timedOut = error?.name === 'AbortError';
+      json(res, timedOut ? 504 : 502, {
+        message: timedOut ? '请求资源 CDN 超时。' : '请求资源 CDN 失败。',
+        detail: String(error?.message || error)
+      });
+    } else if (!res.destroyed) {
+      res.destroy(error);
+    }
+    return true;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 async function handleApi(req, res, url) {
   const method = req.method || 'GET';
   const pathname = url.pathname;
+
+  if (pathname === '/api/data-db/manifest' || pathname.startsWith('/api/data-db/')) {
+    await proxyDataDB(req, res, url);
+    return;
+  }
 
   if (method === 'GET' && pathname === '/api/health') {
     json(res, 200, {
