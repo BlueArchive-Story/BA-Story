@@ -227,7 +227,7 @@
 }
 .story-scene-blackout .loading-now-corner {
     position: absolute;
-    right: 38px;
+    right: 54px;
     bottom: -20px;
     width: clamp(290px, 26vw, 390px);
     aspect-ratio: 16 / 9;
@@ -246,7 +246,7 @@
     .story-scene-blackout .loading-now-corner {
         width: min(58vw, 260px);
         aspect-ratio: 16 / 9;
-        right: 20px;
+        right: 32px;
         bottom: -12px;
     }
 }

@@ -129,9 +129,7 @@ export function App({ active = true } = {}) {
   const [userName, setUserNameState] = useState(() => {
     try { return localStorage.getItem("ba-story-user-name") || "sensei"; } catch { return "sensei"; }
   });
-  const [accountLoggedIn, setAccountLoggedIn] = useState(false);
-  const accountAuthEventSeenRef = useRef(false);
-  const effectiveUserName = accountLoggedIn ? "" : userName;
+  const effectiveUserName = userName;
   const setVoiceLanguage = (value) => {
     const next = ["cn", "jp", "kr"].includes(value) ? value : "jp";
     setVoiceLanguageState(next);
@@ -342,24 +340,13 @@ export function App({ active = true } = {}) {
       setUserNameState(value);
       try { localStorage.setItem("ba-story-user-name", value); } catch {}
     };
-    const onAccountAuthChange = (event) => {
-      accountAuthEventSeenRef.current = true;
-      setAccountLoggedIn(Boolean(event.detail?.authenticated));
-    };
-    let active = true;
     window.addEventListener("ba-story-language-change", onLanguageChange);
     window.addEventListener("ba-story-voice-language-change", onVoiceLanguageChange);
     window.addEventListener("ba-story-user-name-change", onUserNameChange);
-    window.addEventListener("ba-story-account-auth-change", onAccountAuthChange);
-    void fetch("/api/auth/session", { credentials: "same-origin", cache: "no-store" }).then(response => response.ok ? response.json() : null).then(data => {
-      if (active && data && !accountAuthEventSeenRef.current) setAccountLoggedIn(Boolean(data.authenticated));
-    }).catch(() => {});
     return () => {
-      active = false;
       window.removeEventListener("ba-story-language-change", onLanguageChange);
       window.removeEventListener("ba-story-voice-language-change", onVoiceLanguageChange);
       window.removeEventListener("ba-story-user-name-change", onUserNameChange);
-      window.removeEventListener("ba-story-account-auth-change", onAccountAuthChange);
     };
   }, []);
 

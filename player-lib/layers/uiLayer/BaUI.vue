@@ -369,8 +369,8 @@ function getI18n(key: string) {
       id="ba-story-summary"
       :title="getI18n('summary')"
       v-model:show="showSummary"
-      width="min(430px, 88vw)"
-      height="min(310px, 76vh)"
+      width="51.875%"
+      height="75.9103641457%"
     >
       <div class="ba-story-summary-container">
         <h4 class="ba-story-summary-title">{{ storySummary.chapterName }}</h4>
@@ -508,7 +508,7 @@ function getI18n(key: string) {
     margin: 0.5em 0.5em;
     border-radius: 0.375em;
     background-color: rgba(244, 244, 244, 0.6);
-    padding: 0.6em 0.6em;
+    padding: 0.35em 0.6em;
     width: calc(4em * #{$btn-size});
     min-width: 8rem;
     overflow: hidden;
@@ -548,11 +548,15 @@ function getI18n(key: string) {
     z-index: $ba-story-log-z-index;
     color: #32363c;
 
+    :deep(.ba-dialog-container) {
+      margin-top: -0.3em;
+    }
+
     .ba-story-summary-container {
       display: flex;
       flex-flow: nowrap column;
       padding-top: 0.18em;
-      transform: translateY(-0.35em);
+      transform: translateY(0.1em);
       position: relative;
       z-index: 1;
       background: transparent;
@@ -578,20 +582,25 @@ function getI18n(key: string) {
     }
 
     .ba-story-summary-text {
-      flex: 1;
-      margin: 0 1.55em 0;
+      flex: 0 0 10.35em;
+      height: 10.35em;
+      box-sizing: border-box;
+      margin: 0 1.3em 0;
       min-height: 0;
       border: solid #d1d7dc 2px;
       border-radius: 0.25em;
-      background-color: #f0f0f0;
-      padding: 0.28em 0.42em;
+      background-color: #e6eaed;
+      padding: 0.28em 0.55em;
       overflow-y: auto;
+      color: #58636b;
       font-size: 0.96em;
+      font-weight: 400;
+      line-height: 1.35;
     }
 
     .ba-story-summary-skip-prompt {
       flex: 0 0 auto;
-      margin: 0.32em 0 0;
+      margin: 1.55em 0 0;
       text-align: center;
       font-size: 0.92em;
       color: #32363c;
@@ -601,16 +610,16 @@ function getI18n(key: string) {
       display: flex;
       justify-content: center;
       align-items: center;
-      gap: 4%;
-      width: 78%;
-      margin: 0.42em auto 0.58em;
+      gap: 3%;
+      width: 85%;
+      margin: 1.9em auto 0.58em;
 
       :deep(.ba-button) {
         position: relative;
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        width: 48%;
+        width: 48.5%;
         min-width: 0;
         min-height: 0;
         height: auto;

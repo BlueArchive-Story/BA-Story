@@ -33,6 +33,7 @@ import { Language, StorySummary } from "@/types/store";
 import eventBus from "./eventBus";
 import BAClickFX from "ba-click-fx";
 import { initPrivateState, usePlayerStore } from "./stores";
+import { getPlayerDesignSize } from "@/layers/uiLayer/utils";
 
 export type PlayerProps = {
   story: TranslatedStoryUnit;
@@ -157,9 +158,12 @@ async function updateFullScreenState() {
         target?.classList.add("pseudo-fullscreen");
       }
     }
-    // 全屏铺满视口，并切换到与当前方向相反的方向。
-    playerWidth.value = Math.max(1, window.innerWidth);
-    playerHeight.value = Math.max(1, window.innerHeight);
+    // 全屏时按参考画布比例等比适配视口，并切换到与当前方向相反的方向。
+    const viewportWidth = Math.max(1, window.visualViewport?.width || window.innerWidth);
+    const viewportHeight = Math.max(1, window.visualViewport?.height || window.innerHeight);
+    const fittedSize = getPlayerDesignSize(viewportWidth, viewportHeight);
+    playerWidth.value = fittedSize.width;
+    playerHeight.value = fittedSize.height;
     try {
       if (screen.orientation?.lock) {
         const isLandscape = screen.orientation.type?.startsWith("landscape") ?? window.matchMedia("(orientation: landscape)").matches;
@@ -189,7 +193,15 @@ async function updateFullScreenState() {
 }
 
 const handleViewportResize = () => {
-  if (fullScreen.value) { playerWidth.value = Math.max(1, window.innerWidth); playerHeight.value = Math.max(1, window.innerHeight); }
+  if (!fullScreen.value) return;
+  const viewportWidth = Math.max(1, window.visualViewport?.width || window.innerWidth);
+  const viewportHeight = Math.max(1, window.visualViewport?.height || window.innerHeight);
+  const isManualPortrait = player.value?.classList.contains("manual-portrait-layout");
+  const fittedSize = isManualPortrait
+    ? getPlayerDesignSize(viewportHeight, viewportWidth)
+    : getPlayerDesignSize(viewportWidth, viewportHeight);
+  playerWidth.value = fittedSize.width;
+  playerHeight.value = fittedSize.height;
 };
 async function toggleScreenOrientation() {
   // 先确保播放器进入全屏；菜单事件可能与 fullscreenchange 同帧触发，不能只依赖旧的 fullScreen 值。
@@ -213,17 +225,18 @@ async function toggleScreenOrientation() {
   const target = player.value;
   if (!target) return;
   const manualPortrait = target.classList.toggle("manual-portrait-layout");
-  if (manualPortrait) {
-    playerWidth.value = Math.max(1, window.innerHeight);
-    playerHeight.value = Math.max(1, window.innerWidth);
-  } else {
-    playerWidth.value = Math.max(1, window.innerWidth);
-    playerHeight.value = Math.max(1, window.innerHeight);
-  }
+  const viewportWidth = Math.max(1, window.visualViewport?.width || window.innerWidth);
+  const viewportHeight = Math.max(1, window.visualViewport?.height || window.innerHeight);
+  const fittedSize = manualPortrait
+    ? getPlayerDesignSize(viewportHeight, viewportWidth)
+    : getPlayerDesignSize(viewportWidth, viewportHeight);
+  playerWidth.value = fittedSize.width;
+  playerHeight.value = fittedSize.height;
   target.classList.toggle("manual-landscape-layout", !manualPortrait);
 }
 window.addEventListener("resize", handleViewportResize);
 window.addEventListener("orientationchange", handleViewportResize);
+window.visualViewport?.addEventListener("resize", handleViewportResize, { passive: true });
 eventBus.on("toggleScreenOrientation", toggleScreenOrientation);
 
 /**
@@ -423,6 +436,7 @@ onActivated(() => {
 onBeforeUnmount(() => {
   window.removeEventListener("resize", handleViewportResize);
   window.removeEventListener("orientationchange", handleViewportResize);
+  window.visualViewport?.removeEventListener("resize", handleViewportResize);
   eventBus.off("toggleScreenOrientation", toggleScreenOrientation);
   prefixes.forEach(prefix => {
     player.value?.removeEventListener(

@@ -76,7 +76,6 @@ onBeforeUnmount(() => {
     <div class="ba-login-account-section">
       <label class="ba-login-account-label" for="ba-login-account-username">自定义用户名</label>
       <input
-        v-if="!authenticated"
         id="ba-login-account-username"
         class="ba-login-account-input"
         type="text"
@@ -86,7 +85,6 @@ onBeforeUnmount(() => {
         placeholder="请输入剧情播放器显示的用户名"
         @input="handleUsernameInput"
       />
-      <div v-else class="ba-login-account-empty"></div>
     </div>
     <button class="ba-login-account-manage" type="button" @click="openManager">账号管理</button>
     <p v-if="!loginEnabled" class="ba-login-account-note">公开版本不提供账号登录服务，其他功能不受影响。</p>
@@ -137,10 +135,6 @@ onBeforeUnmount(() => {
 .ba-login-account-input:focus {
   border-color: #56a9d2;
   box-shadow: 0 0 0 2px rgba(86, 169, 210, 0.12);
-}
-
-.ba-login-account-empty {
-  height: 38px;
 }
 
 .ba-login-account-manage {

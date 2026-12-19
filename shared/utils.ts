@@ -6,8 +6,8 @@ import { Howl } from "howler";
 // ============================================================
 // 资源配置与路径
 // ============================================================
-export let dataUrl = "https://res.bluearchive.help/image/ba-all-data";
-const RESOURCE_CACHE_NAME = "ba-story-cache-v13-resources";
+export let dataUrl = "/api/resources";
+const RESOURCE_CACHE_NAME = "ba-story-cache-v14-resources";
 const RESOURCE_FAILURE_COOLDOWN_MS = 30000;
 const resourceFetchPromises = new Map<string, Promise<Response>>();
 const resourceFailureUntil = new Map<string, number>();
