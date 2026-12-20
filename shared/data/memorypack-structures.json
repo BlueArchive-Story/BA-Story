@@ -80,7 +80,7 @@
             "schema": {
               "type": "array",
               "item": {
-                "type": "int32"
+                "type": "float64"
               }
             },
             "optional": false
@@ -435,14 +435,14 @@
           {
             "name": "EmojiOffsetX",
             "schema": {
-              "type": "int32"
+              "type": "float64"
             },
             "optional": false
           },
           {
             "name": "EmojiOffsetY",
             "schema": {
-              "type": "int32"
+              "type": "float64"
             },
             "optional": false
           },
@@ -1707,7 +1707,7 @@
           {
             "name": "SpineScale",
             "schema": {
-              "type": "int32"
+              "type": "float64"
             },
             "optional": false
           },
@@ -1942,7 +1942,7 @@
           {
             "name": "RewardTag",
             "schema": {
-              "type": "int32"
+              "type": "float64"
             },
             "optional": false
           },
@@ -2088,7 +2088,7 @@
             "schema": {
               "type": "array",
               "item": {
-                "type": "int32"
+                "type": "float64"
               }
             },
             "optional": false
@@ -2097,5 +2097,5 @@
       }
     }
   },
-  "schemaHash": "4ad2ec07cdee1091fd77cc7d27142159aac37d49dcb0b84a034f588245681dc6"
+  "schemaHash": "87cec375e014a7f6cfcd3ba62393e7b5bfb574bceb4e4fc40780c50d28eddbc9"
 }

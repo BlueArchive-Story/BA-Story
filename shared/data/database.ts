@@ -18,6 +18,8 @@ const DB_IDB_STORE = "records";
 const DB_HASH_PATTERN = /^[a-f0-9]{64}$/i;
 const DB_MANIFEST_FORMAT = "BA-STORY-DATA-MANIFEST";
 const DB_MANIFEST_VERSION = 1;
+const RESOURCE_BASE_URL = String(import.meta.env.VITE_BA_STORY_RESOURCE_URL || "https://res.bluearchive.help/image/ba-all-data").replace(/\/+$/, "");
+const DATABASE_BASE_URL = String(import.meta.env.VITE_BA_STORY_DB_URL || `${RESOURCE_BASE_URL}/data`).replace(/\/+$/, "");
 
 type DatabaseKind = "main" | "scenario";
 type StoredDBRecord = { hash: string; bytes: ArrayBuffer; savedAt: number };
@@ -75,6 +77,16 @@ function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
 
 async function sha256(bytes: Uint8Array): Promise<string> {
   return bytesToHex(new Uint8Array(await crypto.subtle.digest("SHA-256", toArrayBuffer(bytes))));
+}
+
+function getRemoteDatabaseUrl(filename: string): string {
+  return new URL(encodeURIComponent(filename), `${DATABASE_BASE_URL}/`).href;
+}
+
+function getManifestUrl(attempt: number): string {
+  const url = new URL("DB.manifest.json", `${DATABASE_BASE_URL}/`);
+  url.searchParams.set("__ba_v", `${Date.now()}-${attempt}`);
+  return url.href;
 }
 
 async function decompressBrotli(compressed: Uint8Array): Promise<Uint8Array> {
@@ -375,7 +387,7 @@ async function fetchRemoteManifest(onProgress?: DataDBProgressCallback): Promise
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), requestTimeoutMs);
     try {
-      const url = `/api/data-db/manifest?__ba_v=${Date.now()}-${attempt}`;
+      const url = getManifestUrl(attempt);
       const response = await fetch(url, {
         method: "GET",
         cache: "no-store",
@@ -397,7 +409,7 @@ async function fetchRemoteManifest(onProgress?: DataDBProgressCallback): Promise
       for (const kind of ["main", "scenario"] as const) {
         const entry = manifest.databases[kind];
         const hasFileCount = entry?.fileCount !== undefined;
-        if (!entry || entry.file !== expectedFiles[kind] || !DB_HASH_PATTERN.test(String(entry.sha256 || "")) || (hasFileCount && (!Number.isInteger(entry.fileCount) || Number(entry.fileCount) <= 0))) throw new Error(`DB.manifest.json 中的 ${kind} 数据库描述无效。`);
+        if (!entry || entry.file !== expectedFiles[kind] || entry.encoding !== undefined || !DB_HASH_PATTERN.test(String(entry.sha256 || "")) || (hasFileCount && (!Number.isInteger(entry.fileCount) || Number(entry.fileCount) <= 0))) throw new Error(`DB.manifest.json 中的 ${kind} 数据库描述无效。`);
       }
       return manifest;
     } catch (error) {
@@ -425,16 +437,18 @@ function createScopedProgress(kind: DatabaseKind, callback?: DataDBProgressCallb
 }
 
 async function fetchRemoteDB(entry: RemoteDatabase, onProgress?: DataDBProgressCallback): Promise<Uint8Array> {
-  const resourceUrl = `/api/data-db/${encodeURIComponent(entry.file)}?v=${encodeURIComponent(entry.sha256)}`;
+  const resourceUrl = getRemoteDatabaseUrl(entry.file);
+  const requestUrl = new URL(resourceUrl);
+  requestUrl.searchParams.set("v", entry.sha256);
   try {
-    const response = await fetch(resourceUrl, { method: "GET", cache: "no-store" });
+    const response = await fetch(requestUrl.href, { method: "GET", cache: "no-store" });
     if (!response.ok) {
       const detail = await response.text().catch(() => "");
       throw new Error(`下载 ${entry.file} 失败：HTTP ${response.status}${detail ? `\n${detail.slice(0, 2000)}` : ""}`);
     }
     const total = Number(response.headers.get("Content-Length")) || undefined;
-    const reader = response.body?.getReader();
     let bytes: Uint8Array;
+    const reader = response.body?.getReader();
     if (!reader) {
       bytes = new Uint8Array(await response.arrayBuffer());
       reportProgress(onProgress, "downloading", 70, bytes.byteLength, total || bytes.byteLength);
@@ -453,10 +467,7 @@ async function fetchRemoteDB(entry: RemoteDatabase, onProgress?: DataDBProgressC
       }
       bytes = new Uint8Array(loaded);
       let offset = 0;
-      for (const chunk of chunks) {
-        bytes.set(chunk, offset);
-        offset += chunk.byteLength;
-      }
+      for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
       reportProgress(onProgress, "downloading", 70, loaded, total || loaded);
     }
     reportProgress(onProgress, "verifying", 74, bytes.byteLength, total || bytes.byteLength);
@@ -466,8 +477,8 @@ async function fetchRemoteDB(entry: RemoteDatabase, onProgress?: DataDBProgressC
     return bytes;
   } catch (error) {
     const detail = String((error as Error)?.message || error);
-    console.error("[资源加载失败]", { url: new URL(resourceUrl, window.location.href).href, source: "Data DB download", reason: detail });
-    throw new Error(`下载 ${entry.file} 失败；资源 URL: ${new URL(resourceUrl, window.location.href).href}；${detail}`);
+    console.error("[资源加载失败]", { url: requestUrl.href, source: "Data DB download", reason: detail });
+    throw new Error(`下载 ${entry.file} 失败；资源 URL: ${requestUrl.href}；${detail}`);
   }
 }
 function installDatabase(kind: DatabaseKind, files: Map<string, StoredFileContent>): void {

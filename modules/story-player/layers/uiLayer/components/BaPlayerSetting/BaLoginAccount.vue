@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, onMounted, ref } from "vue";
 import { loginEnabled, mountAccountManager } from "@private-auth/client";
+import { getApiUrl } from "../../../../../../shared/utils";
 
 const username = ref("sensei");
 const authenticated = ref(false);
@@ -35,8 +36,9 @@ function handleUsernameInput(event: Event) {
 }
 
 async function loadSession() {
+  if (!loginEnabled) { publishAuthState(false); return; }
   try {
-    const response = await fetch("/api/auth/session", { credentials: "same-origin", cache: "no-store" });
+    const response = await fetch(getApiUrl("api/auth/session"), { credentials: "include", cache: "no-store" });
     if (!response.ok) throw new Error("session unavailable");
     const data = await response.json();
     publishAuthState(Boolean(data.authenticated));

@@ -4,10 +4,10 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "dev": "node server/index.mjs --dev",
+    "dev": "vite --host 0.0.0.0",
     "build": "vite build",
+    "preview": "vite preview --host 0.0.0.0",
     "build:data-db": "node scripts/build-data-db.mjs",
-    "start": "node server/index.mjs --prod",
     "check:public": "node scripts/check-public-separation.mjs"
   },
   "dependencies": {

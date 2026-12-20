@@ -1,4 +1,4 @@
-const TRACKED_RESOURCE_PATTERN = /(?:\/api\/resources\/|\/api\/data-db\/|\.(?:png|jpe?g|webp|gif|svg|ico|json|db|skel|atlas|ogg|mp3|wav|mp4|webm|woff2?|ttf|otf)(?:[?#]|$))/i;
+const TRACKED_RESOURCE_PATTERN = /\.(?:png|jpe?g|webp|gif|svg|ico|json|db|skel|atlas|ogg|mp3|wav|mp4|webm|woff2?|ttf|otf)(?:[?#]|$)/i;
 const REPORTED_XHRS = new WeakSet();
 function absoluteUrl(value) {
     if (!value) return "";

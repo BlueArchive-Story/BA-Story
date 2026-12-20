@@ -12,7 +12,8 @@ const root = import.meta.dirname;
 const privateRoot = resolve(process.cwd(), process.env.YOSTAR_PRIVATE_PATH || '../ba-story-yostar-private');
 const privateAdapter = resolve(privateRoot, 'client/adapter.ts');
 const privatePlugin = resolve(privateRoot, 'server/plugin.mjs');
-const hasPrivateAuth = existsSync(privateAdapter) && existsSync(privatePlugin);
+const privateWorkerPlugin = [resolve(privateRoot, 'worker/index.mjs'), resolve(privateRoot, 'worker/index.ts')].find(path => existsSync(path));
+const hasPrivateAuth = existsSync(privateAdapter) && (existsSync(privatePlugin) || Boolean(privateWorkerPlugin));
 const privatePublicRoot = resolve(privateRoot, 'public');
 const mimeTypes = {
   '.html': 'text/html; charset=utf-8',
@@ -73,7 +74,7 @@ function privateAuthAssets() {
   };
 }
 
-export default defineConfig({
+export default defineConfig(() => ({
   base: './',
   plugins: [
     react(),
@@ -109,4 +110,4 @@ export default defineConfig({
       }
     }
   }
-});
+}));

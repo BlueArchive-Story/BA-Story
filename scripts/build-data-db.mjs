@@ -97,12 +97,13 @@ function sha256(bytes) {
   return createHash('sha256').update(bytes).digest('hex');
 }
 
-async function findLocalDatabaseHash(kind, sourceDir, outputDir) {
-  const filename = DATABASE_FILES[kind];
-  const candidates = [...new Set([resolve(outputDir, filename), resolve(sourceDir, filename)])];
+async function findLocalDatabaseHash(kind, sourceDir, outputDir, databaseFiles) {
+  const filename = databaseFiles[kind];
+  const candidates = [...new Set([resolve(outputDir, filename), resolve(sourceDir, filename), resolve(outputDir, DATABASE_FILES[kind]), resolve(sourceDir, DATABASE_FILES[kind])])];
   for (const candidate of candidates) {
     try {
-      return { hash: sha256(await readFile(candidate)), path: candidate };
+      const bytes = await readFile(candidate);
+      return { hash: sha256(bytes), path: candidate };
     } catch (error) {
       if (error?.code !== 'ENOENT') throw error;
     }
@@ -121,14 +122,10 @@ async function readPreviousManifest(outputDir) {
   }
 }
 
-function getRetainedFileCount(entry, kind) {
+function getRetainedFileCount(entry, kind, databaseFiles) {
   if (!entry) return undefined;
-  if (entry.file !== DATABASE_FILES[kind]) {
-    throw new Error(`现有 DB.manifest.json 中的 ${kind} 数据库文件名不正确。`);
-  }
-  if (entry.fileCount !== undefined && (!Number.isInteger(entry.fileCount) || entry.fileCount <= 0)) {
-    throw new Error(`现有 DB.manifest.json 中的 ${kind} 数据库 fileCount 无效。`);
-  }
+  if (entry.file !== databaseFiles[kind] || entry.encoding !== undefined) throw new Error(`现有 DB.manifest.json 中的 ${kind} 数据库文件名或编码格式不正确。`);
+  if (entry.fileCount !== undefined && (!Number.isInteger(entry.fileCount) || entry.fileCount <= 0)) throw new Error(`现有 DB.manifest.json 中的 ${kind} 数据库 fileCount 无效。`);
   return entry.fileCount;
 }
 
@@ -138,6 +135,7 @@ async function main() {
   const options = parseOptions(rawOptions);
   const sourceDir = resolve(sourceArg);
   const outputDir = resolve(outputArg);
+  const databaseFiles = DATABASE_FILES;
   await mkdir(outputDir, { recursive: true });
 
   const selected = options.database === 'both' ? ['main', 'scenario'] : [options.database];
@@ -147,9 +145,8 @@ async function main() {
   let retainedHashInfo = null;
 
   if (retainedKind) {
-    retainedHashInfo = options.hashes[retainedKind]
-      ? { hash: options.hashes[retainedKind], path: null }
-      : await findLocalDatabaseHash(retainedKind, sourceDir, outputDir);
+    const localRetained = await findLocalDatabaseHash(retainedKind, sourceDir, outputDir, databaseFiles);
+    retainedHashInfo = options.hashes[retainedKind] ? { hash: options.hashes[retainedKind], path: null } : localRetained;
     if (!retainedHashInfo) {
       const label = retainedKind === 'main' ? '普通 DB（DB）' : '剧情 DB（ScenarioScript.DB）';
       const optionName = retainedKind === 'main' ? '--main-sha256' : '--scenario-sha256';
@@ -179,8 +176,9 @@ async function main() {
       }
       const fileCount = stats[kind]?.fileCount;
       if (!Number.isInteger(fileCount) || fileCount <= 0) throw new Error(`${kind} 数据库构建统计无效。`);
-      built[kind] = { compressed, schemaBytes: await readFile(schemas[kind]), fileCount, hash };
-      manifestDatabases[kind] = { file: DATABASE_FILES[kind], sha256: hash, fileCount };
+      const outputBytes = compressed.bytes;
+      built[kind] = { compressed, outputBytes, schemaBytes: await readFile(schemas[kind]), fileCount, hash };
+      manifestDatabases[kind] = { file: databaseFiles[kind], sha256: hash, fileCount };
     }
 
     if (retainedKind) {
@@ -189,11 +187,10 @@ async function main() {
         throw new Error(`未选择构建的 ${DATABASE_FILES[retainedKind]} 缺少有效 SHA-256。`);
       }
       const previousRetainedHash = String(retainedEntry?.sha256 || '').toLowerCase();
-      const retainedFileCount = previousRetainedHash === retainedHash
-        ? getRetainedFileCount(retainedEntry, retainedKind)
-        : undefined;
+      const previousRetainedFileCount = retainedEntry ? getRetainedFileCount(retainedEntry, retainedKind, databaseFiles) : undefined;
+      const retainedFileCount = previousRetainedHash === retainedHash ? previousRetainedFileCount : undefined;
       manifestDatabases[retainedKind] = {
-        file: DATABASE_FILES[retainedKind],
+        file: databaseFiles[retainedKind],
         sha256: retainedHash,
         ...(retainedFileCount ? { fileCount: retainedFileCount } : {}),
       };
@@ -209,10 +206,10 @@ async function main() {
     };
 
     for (const kind of selected) {
-      await writeFile(resolve(outputDir, DATABASE_FILES[kind]), built[kind].compressed.bytes);
+      await writeFile(resolve(outputDir, databaseFiles[kind]), built[kind].outputBytes);
       await writeFile(DATABASE_SCHEMAS[kind], built[kind].schemaBytes);
     }
-    await writeFile(resolve(outputDir, 'DB.manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
+    await writeFile(resolve(outputDir, 'DB.manifest.json'), JSON.stringify(manifest), 'utf8');
 
     console.log('Data DB 构建完成：');
     for (const kind of selected) {
@@ -226,9 +223,9 @@ async function main() {
       const source = retainedHashInfo.path ? `本地文件 ${retainedHashInfo.path}` : `命令行参数 --${retainedKind}-sha256`;
       console.log(`  保留未修改的 ${retainedKind === 'main' ? '普通 DB' : '剧情 DB'}：SHA-256 ${manifestDatabases[retainedKind].sha256}`);
       console.log(`  SHA-256 来源：${source}`);
-      console.log(`  未重新生成或覆盖 ${DATABASE_FILES[retainedKind]}`);
+      console.log(`  未重新生成或覆盖 ${databaseFiles[retainedKind]}`);
     }
-    console.log(`  输出：${outputDir}${sep}${selected.map(kind => DATABASE_FILES[kind]).join('、')}、DB.manifest.json`);
+    console.log(`  输出：${outputDir}${sep}${selected.map(kind => databaseFiles[kind]).join('、')}、DB.manifest.json`);
   } finally {
     await rm(tempDir, { recursive: true, force: true });
   }

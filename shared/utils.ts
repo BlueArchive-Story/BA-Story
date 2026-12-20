@@ -6,8 +6,15 @@ import { Howl } from "howler";
 // ============================================================
 // 资源配置与路径
 // ============================================================
-export let dataUrl = "/api/resources";
-const RESOURCE_CACHE_NAME = "ba-story-cache-v18-resources";
+const API_BASE_URL = "https://api.bluearchive.help";
+
+export function getApiUrl(path: string): string {
+  const normalized = String(path || "").replace(/^\/+/, "");
+  if (!normalized) throw new Error("API 路径不能为空。");
+  return `${API_BASE_URL}/${normalized}`;
+}
+export let dataUrl = "https://res.bluearchive.help/image/ba-all-data";
+const RESOURCE_CACHE_NAME = "ba-story-cache-v19-resources";
 const resourceFetchPromises = new Map<string, Promise<Response>>();
 
 /** Normalize cache-busting parameters so the same static Excel file has one persistent cache entry. */
@@ -15,7 +22,7 @@ export function getStableResourceCacheUrl(input: string | URL): string {
   const url = new URL(String(input), typeof location !== "undefined" ? location.href : "https://localhost/");
   url.hash = "";
   url.searchParams.delete("__ba_retry");
-  if (((url.hostname === "res.bluearchive.help" && url.pathname.startsWith("/image/ba-all-data/data/")) || url.pathname.startsWith("/api/resources/data/"))) url.searchParams.delete("t");
+  if (url.hostname === "res.bluearchive.help" && url.pathname.startsWith("/image/ba-all-data/data/")) url.searchParams.delete("t");
   return url.href;
 }
 

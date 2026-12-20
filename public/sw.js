@@ -1,5 +1,5 @@
 /* Persistent Cache-First worker for verified same-origin PNG/JSON resources only. */
-const CACHE_VERSION = "ba-story-cache-v18";
+const CACHE_VERSION = "ba-story-cache-v19";
 const RESOURCE_CACHE = `${CACHE_VERSION}-resources`;
 const IS_DEV_RUNTIME = /^(localhost|127(?:\.\d{1,3}){3}|0\.0\.0\.0|\[::1\])$/i.test(self.location.hostname) || self.location.hostname.endsWith(".localhost") || /^(dev|staging|test|preview)\./i.test(self.location.hostname) || /^(3000|4173|5173|5174|5500|8080|8081|4200|9000)$/.test(self.location.port);
 const inflightRequests = new Map();
@@ -51,7 +51,7 @@ function stableCacheKey(request) {
   url.hash = "";
   url.searchParams.delete("__ba_retry");
   // Excel URL 中的小时级 t 参数不是内容版本，统一映射到同一缓存项。
-  if ((url.hostname === "res.bluearchive.help" && url.pathname.startsWith("/image/ba-all-data/data/")) || url.pathname.startsWith("/api/resources/data/")) url.searchParams.delete("t");
+  if (url.hostname === "res.bluearchive.help" && url.pathname.startsWith("/image/ba-all-data/data/")) url.searchParams.delete("t");
   return new Request(url.href, { method: "GET" });
 }
 
@@ -190,8 +190,8 @@ self.addEventListener("fetch", event => {
     if (isCacheableRequest(request, url)) event.respondWith(fetch(request, { cache: "no-store" }));
     return;
   }
-  // DB.manifest.json 是数据库版本清单，必须每次直达源站；禁止进入 Cache Storage。
-  if (url.pathname.endsWith("/data/DB.manifest.json")) {
+  // DB 清单直达 CDN 获取；数据库本体另存于 IndexedDB，避免在 Cache Storage 重复占用空间。
+  if (url.pathname.endsWith("/DB.manifest.json")) {
     event.respondWith(fetch(request, { cache: "no-store" }));
     return;
   }
