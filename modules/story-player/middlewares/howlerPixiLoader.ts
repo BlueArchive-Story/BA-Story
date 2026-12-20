@@ -17,7 +17,10 @@ export const HowlerLoader = {
         src: [url],
         preload: true,
         onload: () => resolve(howl),
-        onloaderror: (_, message) => reject(message),
+        onloaderror: (_, message) => {
+          console.error("[资源加载失败]", { url, source: "Pixi Howler loader", reason: String(message || "音频加载或解码失败") });
+          reject(message);
+        },
       });
     });
   },

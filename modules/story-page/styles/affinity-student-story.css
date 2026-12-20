@@ -153,111 +153,19 @@
     width: 100%;
     margin: 0;
 }
-.affinity-student-episode-list {
-    display: flex;
+.affinity-student-episodes .story-detail-episode-scroll {
     flex: 1 1 auto;
-    flex-direction: column;
-    gap: clamp(7px, 1.1vh, 13px);
-    min-height: 0;
     margin-top: 2.7%;
     padding: 0 .5% 1%;
-    overflow-y: auto;
-    overscroll-behavior: contain;
 }
-.affinity-student-episode {
-    position: relative;
-    display: grid;
-    flex: 0 0 auto;
-    grid-template-columns: clamp(42px, 4.1vw, 56px) minmax(0, 1fr) clamp(82px, 9vw, 122px);
-    align-items: center;
-    gap: clamp(8px, 1.1vw, 16px);
-    min-width: 0;
+.affinity-student-episodes .story-detail-episode {
     min-height: clamp(68px, 12vh, 92px);
-    padding: 1.1% 1.7%;
-    border: 2px solid #d2dce2;
-    border-radius: 11px;
-    background: rgba(250, 253, 255, .96);
-    box-shadow: 0 2px 2px rgba(48, 62, 70, .26), inset 0 1px #fff;
 }
-.affinity-student-episode::before {
-    content: "";
-    position: absolute;
-    top: 17%;
-    bottom: 17%;
-    left: calc(1.7% + clamp(42px, 4.1vw, 56px) - 5px);
-    width: 1px;
-    background: #b8c0c8;
-    pointer-events: none;
-}
-.affinity-student-episode-number {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 0;
-    color: #34475d;
-    font-size: clamp(18px, 1.8vw, 26px);
-    font-weight: 800;
-    line-height: 1;
-    transform: translate(-4px, 0px);
-    font-variant-numeric: tabular-nums;
-}
-.affinity-student-episode-copy {
-    display: flex;
-    align-items: center;
-    min-width: 0;
-    max-height: 100%;
-    overflow: hidden;
-}
-.affinity-student-episode-title {
-    min-width: 0;
-    max-height: 2.6em;
-    overflow: hidden;
-    color: #35404b;
+.affinity-student-episodes .story-detail-episode-title {
     font-size: clamp(15px, 1.55vw, 21px);
     font-weight: 800;
     line-height: 1.3;
-    overflow-wrap: anywhere;
-}
-.affinity-student-episode-enter {
-    position: relative;
-    isolation: isolate;
-    display: grid;
-    place-items: center;
-    width: 100%;
-    min-width: 0;
-    height: auto;
-    aspect-ratio: 575/176;
-    max-height: 66px;
-    padding: 0;
-    border: 0;
-    background: transparent;
-    color: #164b73;
-    font: inherit;
-    font-size: clamp(14px, 1.45vw, 21px);
-    font-weight: 800;
-    filter: drop-shadow(0 2px 2px rgba(33, 57, 73, .22));
-    user-select: none;
-    cursor: pointer;
-}
-.affinity-student-episode-enter:disabled {
-    opacity: .42;
-    filter: grayscale(.75);
-    cursor: not-allowed;
-}
-.affinity-student-episode-enter img {
-    position: absolute;
-    z-index: -1;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    object-fit: fill;
-    pointer-events: none;
-}
-.affinity-student-episode-enter span {
-    position: relative;
-    z-index: 1;
-    white-space: nowrap;
-    text-shadow: 0 1px rgba(255, 255, 255, .35);
+    max-height: 2.6em;
 }
 @media(max-width:760px) {
     .affinity-student-story-layout {
@@ -296,14 +204,8 @@
         left: calc(var(--affinity-avatar-width) + 8px);
         max-width: calc(100% - var(--affinity-avatar-width) - 32px);
     }
-    .affinity-student-episode {
+    .affinity-student-episodes .story-detail-episode {
         grid-template-columns: clamp(36px, 8vw, 48px) minmax(0, 1fr) clamp(72px, 18vw, 96px);
         gap: clamp(6px, 1.4vw, 10px);
-    }
-    .affinity-student-episode::before {
-        left: calc(1.7% + clamp(42px, 4.1vw, 56px) - 6px);
-    }
-    .affinity-student-episode-enter {
-        font-size: clamp(12px, 3.1vw, 16px);
     }
 }

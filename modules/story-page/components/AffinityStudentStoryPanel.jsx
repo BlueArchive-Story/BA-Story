@@ -3,9 +3,8 @@ import { getCostumeCollectionTextureUrl, getCostumeDisplayName } from "../storie
 import { AFFINITY_STUDENT_STORY_EPISODES } from "../../../shared/texts/affinitytexts.js";
 import { getLocalizedText, SCHOOL_CLUB_TEXTS } from "../../../shared/texts.js";
 import { StudentSpinePreview } from "./StudentSpinePreview";
+import { StoryEpisodeList } from "./StoryEpisodeList.jsx";
 import "../styles/affinity-student-story.css";
-
-const blueButtonUrl = `${import.meta.env.BASE_URL}assets/Common_Btn_Blue.png`;
 
 export function AffinityStudentStoryPanel({ student, language = "cn", t, onEpisodeSelect }) {
     if (!student) return null;
@@ -13,11 +12,15 @@ export function AffinityStudentStoryPanel({ student, language = "cn", t, onEpiso
     const spineResourceName = student.ScenarioCharacter || student.SpineResourceName || "";
     const portraitUrl = getCostumeCollectionTextureUrl(student.CollectionTexturePath);
     const schoolKey = SCHOOL_CLUB_TEXTS.School[student.School]?.Key ?? SCHOOL_CLUB_TEXTS.None.Key;
+    const clubKey = student.Club ? SCHOOL_CLUB_TEXTS.Club[student.Club]?.Key : undefined;
     const schoolName = getLocalizedText(schoolKey, language);
+    const clubName = clubKey ? getLocalizedText(clubKey, language) : "";
+    const affiliationName = [schoolName, clubName].filter(Boolean).join(" · ");
     const episodes = (AFFINITY_STUDENT_STORY_EPISODES[String(student.CostumeGroupId)] || []).map(episode => ({
-        ...episode,
-        title: getLocalizedText(episode.key, language),
-        description: getLocalizedText(episode.descriptionKey, language)
+        id: episode.id,
+        number: episode.number,
+        GroupId: episode.GroupId,
+        title: getLocalizedText(episode.key, language)
     })).sort((left, right) => Number(right.number ?? right.id) - Number(left.number ?? left.id));
     const story = { id: String(student.CostumeGroupId), title: displayName };
     return <section className="affinity-student-story-layout" aria-label={displayName}>
@@ -26,25 +29,14 @@ export function AffinityStudentStoryPanel({ student, language = "cn", t, onEpiso
             <div className="affinity-student-info">
                 {portraitUrl && <img className="affinity-student-avatar" src={portraitUrl} alt={displayName} draggable="false" />}
                 <div className="affinity-student-info-copy">
-                    <div className="affinity-student-school"><span className="affinity-student-school-text">{schoolName}</span></div>
+                    <div className="affinity-student-school"><span className="affinity-student-school-text">{affiliationName}</span></div>
                     <div className="affinity-student-name">{displayName}</div>
                 </div>
             </div>
         </section>
-        <section className="affinity-student-episodes" aria-label={t.affinityStudentEpisodesTitle}>
+        <section className="affinity-student-episodes story-detail-episodes story-detail-episodes-event" aria-label={t.affinityStudentEpisodesTitle}>
             <h2 className="story-detail-episodes-heading affinity-student-episodes-heading">{t.affinityStudentEpisodesTitle}</h2>
-            <div className="affinity-student-episode-list">
-                {episodes.map((episode) => <article className="affinity-student-episode" key={episode.id}>
-                    <div className="affinity-student-episode-number">{String(episode.number ?? episode.id).padStart(2, "0")}</div>
-                    <div className="affinity-student-episode-copy">
-                        <div className="affinity-student-episode-title" title={episode.title}>{episode.title}</div>
-                    </div>
-                    <button className="affinity-student-episode-enter" type="button" onClick={() => onEpisodeSelect?.(story, episode)} disabled={!Number.isInteger(Number(episode.GroupId)) || Number(episode.GroupId) <= 0} aria-label={`${t.enterEpisode}: ${episode.title}`}>
-                        <img src={blueButtonUrl} alt="" draggable="false" />
-                        <span>{t.enterEpisode}</span>
-                    </button>
-                </article>)}
-            </div>
+            <StoryEpisodeList episodes={episodes} enterLabel={t.enterEpisode} emptyLabel={t.noEpisodes || t.affinityNoCharacters} eventEpisodeEntry onEpisodeSelect={(episode) => onEpisodeSelect?.(story, episode)} />
         </section>
     </section>;
 }

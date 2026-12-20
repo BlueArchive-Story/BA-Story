@@ -306,9 +306,16 @@ export async function loadCachedFontFace(family: string, url: string, descriptor
   try {
     await loadFace(cached.source);
     return true;
-  } catch {
-    if (cached.source === url) return false;
-    try { await loadFace(url); return true; } catch { return false; }
+  } catch (firstError) {
+    if (cached.source === url) {
+      console.error("[资源加载失败]", { url, source: "font", reason: String((firstError as Error)?.message || firstError) });
+      return false;
+    }
+    try { await loadFace(url); return true; }
+    catch (error) {
+      console.error("[资源加载失败]", { url, source: "font", reason: String((error as Error)?.message || error) });
+      return false;
+    }
   } finally {
     if (cached.objectUrl) URL.revokeObjectURL(cached.objectUrl);
   }
@@ -331,7 +338,7 @@ export async function loadResources(onProgress?: (progress: number) => void) {
     // 使用 Howler 的 Web Audio 解码与播放，避免创建原生 HTMLAudioElement。
     // 部分 Android WebView（例如 Via）会把原生媒体元素暴露给系统媒体/视频工具。
     let audio: Howl;
-    audio = new Howl({ src: [url], format: format ? [format] : undefined, preload: true, html5: false, onload: () => finish(true, audio), onloaderror: () => finish(false, audio) });
+    audio = new Howl({ src: [url], format: format ? [format] : undefined, preload: true, html5: false, onload: () => finish(true, audio), onloaderror: (_, error) => { console.error("[资源加载失败]", { url, source: "Howler preload", reason: String(error || "音频解码或加载失败") }); finish(false, audio); } });
   }));
   const audios = await Promise.all(audioTasks);
   onProgress?.(100);

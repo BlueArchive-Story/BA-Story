@@ -1,58 +1,145 @@
 import { dataUrl } from "../../../shared/utils.ts";
 import { getDataDBJson } from "../../../shared/data/database";
+import { AFFINITY_STUDENT_STORY_EPISODES } from "../../../shared/texts/affinitytexts.js";
 
 export type CostumeLanguage = "cn" | "en" | "kr" | "jp" | "tw" | "th";
 
+type ExcelRow = Record<string, unknown>;
+
 export interface CostumeExcelItem {
   CostumeGroupId: number;
+  CostumeUniqueId: number;
   DevName: string;
+  IsDefault: boolean;
   SpineResourceName: string;
   CampaignCompleteAnimationName: string;
   CampaignFailAnimationName: string;
   CollectionTexturePath: string;
   CollectionBGTexturePath: string;
+  CharacterId?: number;
   School?: string;
   Club?: string;
+  ScenarioCharacter?: string;
   NameKr?: string;
   NameJp?: string;
   NameCn?: string;
   NameTw?: string;
   NameEn?: string;
-  ScenarioCharacter?: string;
+  NameTh?: string;
 }
 
-/** 好感剧情学生数据直接复用 CostumeExcel 类型。 */
+/** 好感剧情页面使用的运行时学生视图；原始 Excel 行不会被修改或写回。 */
 export type StudentStoryData = CostumeExcelItem;
 
 let costumeExcelRequest: Promise<CostumeExcelItem[]> | null = null;
 
-function isOptionalStringField(item: Record<string, unknown>, key: string): boolean {
-  return item[key] === undefined || item[key] === null || typeof item[key] === "string";
+function isExcelRow(value: unknown): value is ExcelRow {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }
 
-function isCostumeExcelItem(value: unknown): value is CostumeExcelItem {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
-  const item = value as Record<string, unknown>;
-  return typeof item.CostumeGroupId === "number"
-    && typeof item.DevName === "string"
-    && typeof item.SpineResourceName === "string"
-    && typeof item.CampaignCompleteAnimationName === "string"
-    && typeof item.CampaignFailAnimationName === "string"
-    && typeof item.CollectionTexturePath === "string"
-    && typeof item.CollectionBGTexturePath === "string"
-    && ["School", "Club", "NameKr", "NameJp", "NameCn", "NameTw", "NameEn", "ScenarioCharacter"].every((key) => isOptionalStringField(item, key));
+function readExcelRows(path: string): ExcelRow[] {
+  const value = getDataDBJson<unknown>(path);
+  if (!Array.isArray(value)) throw new Error(`INVALID_${path.replace(/\.json$/i, "").replace(/[^a-z0-9]/gi, "_").toUpperCase()}`);
+  return value.filter(isExcelRow);
 }
 
-/** 从启动时载入的 Data DB 读取 CostumeExcel；forceRefresh 仅重建本模块的解析 Promise。 */
+function getNumber(row: ExcelRow | undefined, field: string): number {
+  const value = Number(row?.[field]);
+  return Number.isSafeInteger(value) ? value : 0;
+}
+
+function getString(row: ExcelRow | undefined, field: string): string {
+  const value = row?.[field];
+  return typeof value === "string" ? value.trim() : "";
+}
+
+function groupRowsByNumber(rows: ExcelRow[], field: string): Map<number, ExcelRow[]> {
+  const result = new Map<number, ExcelRow[]>();
+  for (const row of rows) {
+    const id = getNumber(row, field);
+    if (id <= 0) continue;
+    const group = result.get(id);
+    if (group) group.push(row);
+    else result.set(id, [row]);
+  }
+  return result;
+}
+
+function getPreferredCharacter(rows: ExcelRow[] | undefined, groupId: number): ExcelRow | undefined {
+  if (!rows?.length) return undefined;
+  return rows.find(row => getNumber(row, "Id") === groupId)
+    || rows.find(row => row.IsPlayableCharacter === true)
+    || rows.find(row => row.IsPlayable === true)
+    || rows[0];
+}
+
+function getPreferredCostume(rows: ExcelRow[] | undefined, characterId: number): ExcelRow | undefined {
+  if (!rows?.length) return undefined;
+  return rows.find(row => row.IsDefault === true)
+    || rows.find(row => getNumber(row, "CostumeUniqueId") === characterId)
+    || rows[0];
+}
+
+function buildStudentCostumeRows(): CostumeExcelItem[] {
+  const characterRows = readExcelRows("CharacterExcel.json");
+  const costumeRows = readExcelRows("CostumeExcel.json");
+  const localizationRows = readExcelRows("LocalizeEtcExcel.json");
+  const charactersByGroup = groupRowsByNumber(characterRows, "CostumeGroupId");
+  const costumesByGroup = groupRowsByNumber(costumeRows, "CostumeGroupId");
+  const localizationByKey = new Map<number, ExcelRow>();
+  for (const row of localizationRows) {
+    const key = getNumber(row, "Key");
+    if (key > 0 && !localizationByKey.has(key)) localizationByKey.set(key, row);
+  }
+
+  // 好感剧情映射的键就是 CostumeGroupId；每个学生仅选一套默认服装，避免同组服装重复显示。
+  const groupIds = Object.keys(AFFINITY_STUDENT_STORY_EPISODES).map(Number).filter(id => Number.isSafeInteger(id) && id > 0);
+  const result: CostumeExcelItem[] = [];
+  const missingCostumeGroups: number[] = [];
+  const missingCharacterGroups: number[] = [];
+  for (const groupId of groupIds) {
+    const character = getPreferredCharacter(charactersByGroup.get(groupId), groupId);
+    const characterId = getNumber(character, "Id");
+    const costume = getPreferredCostume(costumesByGroup.get(groupId), characterId);
+    if (!costume) { missingCostumeGroups.push(groupId); continue; }
+    if (!character) missingCharacterGroups.push(groupId);
+    const localizeEtcId = getNumber(character, "LocalizeEtcId");
+    const localizedName = localizationByKey.get(localizeEtcId);
+    const devName = getString(costume, "DevName") || getString(character, "DevName");
+    result.push({
+      ...costume,
+      CostumeGroupId: groupId,
+      CostumeUniqueId: getNumber(costume, "CostumeUniqueId"),
+      DevName: devName,
+      IsDefault: costume.IsDefault === true,
+      SpineResourceName: getString(costume, "SpineResourceName"),
+      CampaignCompleteAnimationName: getString(costume, "CampaignCompleteAnimationName"),
+      CampaignFailAnimationName: getString(costume, "CampaignFailAnimationName"),
+      CollectionTexturePath: getString(costume, "CollectionTexturePath"),
+      CollectionBGTexturePath: getString(costume, "CollectionBGTexturePath"),
+      ...(characterId > 0 ? { CharacterId: characterId } : {}),
+      ...(getString(character, "School") ? { School: getString(character, "School") } : {}),
+      ...(getString(character, "Club") ? { Club: getString(character, "Club") } : {}),
+      ...(getString(character, "ScenarioCharacter") ? { ScenarioCharacter: getString(character, "ScenarioCharacter") } : {}),
+      ...(getString(localizedName, "NameKr") ? { NameKr: getString(localizedName, "NameKr") } : {}),
+      ...(getString(localizedName, "NameJp") ? { NameJp: getString(localizedName, "NameJp") } : {}),
+      ...(getString(localizedName, "NameCn") ? { NameCn: getString(localizedName, "NameCn") } : {}),
+      ...(getString(localizedName, "NameTw") ? { NameTw: getString(localizedName, "NameTw") } : {}),
+      ...(getString(localizedName, "NameEn") ? { NameEn: getString(localizedName, "NameEn") } : {}),
+      ...(getString(localizedName, "NameTh") ? { NameTh: getString(localizedName, "NameTh") } : {}),
+    });
+  }
+
+  console.info(`[好感剧情] 已关联原始 Excel：Character ${characterRows.length} 行、Costume ${costumeRows.length} 行、LocalizeEtc ${localizationRows.length} 行；生成 ${result.length}/${groupIds.length} 名学生。`);
+  if (missingCostumeGroups.length) console.warn(`[好感剧情] CostumeExcel 中缺少这些 CostumeGroupId：${missingCostumeGroups.join(", ")}`);
+  if (missingCharacterGroups.length) console.warn(`[好感剧情] CharacterExcel 中缺少这些 CostumeGroupId，名称/学校/社团可能使用回退值：${missingCharacterGroups.join(", ")}`);
+  return result;
+}
+
+/** 从 Data DB 分别读取官方原始表，并在内存中按 CostumeGroupId / LocalizeEtcId 关联。 */
 export function loadCostumeExcel(forceRefresh = false): Promise<CostumeExcelItem[]> {
   if (forceRefresh) costumeExcelRequest = null;
-  if (!costumeExcelRequest) {
-    costumeExcelRequest = Promise.resolve().then(() => getDataDBJson<unknown>("CostumeExcel.json"))
-      .then((data) => {
-        if (!Array.isArray(data)) throw new Error("INVALID_COSTUME_EXCEL");
-        return data.filter(isCostumeExcelItem);
-      });
-  }
+  if (!costumeExcelRequest) costumeExcelRequest = Promise.resolve().then(buildStudentCostumeRows);
   return costumeExcelRequest;
 }
 
@@ -62,7 +149,7 @@ const NAME_FIELD_BY_LANGUAGE: Record<CostumeLanguage, keyof CostumeExcelItem> = 
   kr: "NameKr",
   jp: "NameJp",
   tw: "NameTw",
-  th: "NameEn",
+  th: "NameTh",
 };
 
 const COLLATOR_BY_LANGUAGE: Record<CostumeLanguage, Intl.Collator> = {
@@ -71,8 +158,7 @@ const COLLATOR_BY_LANGUAGE: Record<CostumeLanguage, Intl.Collator> = {
   kr: new Intl.Collator("ko-KR", { usage: "sort", sensitivity: "base", numeric: true }),
   jp: new Intl.Collator("ja-JP", { usage: "sort", sensitivity: "base", numeric: true }),
   tw: new Intl.Collator("zh-TW-u-co-pinyin", { usage: "sort", sensitivity: "base", numeric: true }),
-  // 当前 CostumeExcel 未提供 NameTh，泰语界面使用 NameEn，因此采用英文排序规则。
-  th: new Intl.Collator("en-US", { usage: "sort", sensitivity: "base", numeric: true }),
+  th: new Intl.Collator("th-TH", { usage: "sort", sensitivity: "base", numeric: true }),
 };
 
 /** 根据当前界面语言读取角色名称；缺少对应字段时回退到其他已维护名称。 */
@@ -80,7 +166,7 @@ export function getCostumeDisplayName(costume: CostumeExcelItem, language: Costu
   const preferredField = NAME_FIELD_BY_LANGUAGE[language] || NAME_FIELD_BY_LANGUAGE.cn;
   const localizedName = costume[preferredField];
   if (typeof localizedName === "string" && localizedName.trim()) return localizedName.trim();
-  const fallbackName = [costume.NameEn, costume.NameCn, costume.NameJp, costume.NameKr, costume.NameTw, costume.DevName.replace(/_default$/i, "")].find((name) => typeof name === "string" && name.trim());
+  const fallbackName = [costume.NameCn, costume.NameTw, costume.NameEn, costume.NameJp, costume.NameKr, costume.NameTh, costume.DevName.replace(/_default$/i, "")].find(name => typeof name === "string" && name.trim());
   return fallbackName?.trim() || "";
 }
 

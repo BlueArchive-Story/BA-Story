@@ -3,8 +3,6 @@ import { readFile, stat } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { extname, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { Readable } from 'node:stream';
-import { pipeline } from 'node:stream/promises';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const privateRoot = resolve(process.cwd(), process.env.YOSTAR_PRIVATE_PATH || '../ba-story-yostar-private');
@@ -77,10 +75,12 @@ function shouldTryResourceFallback(status) {
 
 async function requestResourceUpstream(path, query, headers, timeoutMs = 90000) {
   let lastError;
+  const attemptedResourceUrls = [];
   for (let index = 0; index < resourceOrigins.length; index += 1) {
     const origin = resourceOrigins[index];
     const target = new URL(path.split('/').map(segment => encodeURIComponent(segment)).join('/'), `${origin}/`);
     for (const [key, value] of query) if (key !== '__ba_retry' && key !== '__ba_reward_debug') target.searchParams.append(key, value);
+    attemptedResourceUrls.push(target.href);
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), timeoutMs);
     try {
@@ -95,14 +95,65 @@ async function requestResourceUpstream(path, query, headers, timeoutMs = 90000) 
         clearTimeout(timeout);
         continue;
       }
-      return { response, timeout, origin };
+      return { response, timeout, origin, target: target.href };
     } catch (error) {
       clearTimeout(timeout);
       lastError = error;
-      if (index === resourceOrigins.length - 1) throw error;
+      if (index === resourceOrigins.length - 1) {
+        error.resourceUrl = target.href;
+        error.triedResourceUrls = attemptedResourceUrls;
+        throw error;
+      }
     }
   }
   throw lastError || new Error('所有资源 CDN 均不可用。');
+}
+
+async function waitForResponseDrain(res) {
+  if (res.destroyed || res.writableEnded) throw new Error('CLIENT_DISCONNECTED');
+  await new Promise((resolve, reject) => {
+    const cleanup = () => {
+      res.off('drain', onDrain);
+      res.off('close', onClose);
+      res.off('error', onError);
+    };
+    const onDrain = () => { cleanup(); resolve(); };
+    const onClose = () => { cleanup(); reject(new Error('CLIENT_DISCONNECTED')); };
+    const onError = error => { cleanup(); reject(error); };
+    res.once('drain', onDrain);
+    res.once('close', onClose);
+    res.once('error', onError);
+  });
+}
+
+/** 逐块读取 Fetch Web Stream，避免 Readable.fromWeb 在 CDN 中途断流时产生未捕获的流错误。 */
+async function streamUpstreamBody(body, req, res) {
+  if (!body) { res.end(); return; }
+  const reader = body.getReader();
+  let clientDisconnected = false;
+  const cancelForClientClose = () => {
+    if (res.writableEnded) return;
+    clientDisconnected = true;
+    void reader.cancel().catch(() => {});
+  };
+  const responseErrorHandler = error => console.warn('[资源代理][响应连接异常]', error?.message || error);
+  res.on('error', responseErrorHandler);
+  req.once('aborted', cancelForClientClose);
+  res.once('close', cancelForClientClose);
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value || clientDisconnected || res.destroyed) break;
+      if (!res.write(Buffer.from(value))) await waitForResponseDrain(res);
+    }
+    if (!clientDisconnected && !res.destroyed && !res.writableEnded) res.end();
+  } finally {
+    req.off('aborted', cancelForClientClose);
+    res.off('close', cancelForClientClose);
+    res.off('error', responseErrorHandler);
+    try { reader.releaseLock(); } catch {}
+  }
 }
 
 function getUpstreamResponseHeaders(upstream, resourcePath) {
@@ -139,15 +190,19 @@ async function proxyResource(req, res, url) {
     return;
   }
   const rewardDebug = url.searchParams.get('__ba_reward_debug') === '1';
+  const requestUrl = `${req.headers.host ? `http://${req.headers.host}` : ''}${req.url || ''}`;
   const upstreamHeaders = { method: req.method, headers: { Accept: req.headers.accept || '*/*' } };
   for (const name of ['range', 'if-range', 'if-none-match', 'if-modified-since']) {
     if (req.headers[name]) upstreamHeaders.headers[name] = req.headers[name];
   }
   let timeout;
+  let upstreamUrl = "";
   try {
     const result = await requestResourceUpstream(resourcePath, url.searchParams, upstreamHeaders, 120000);
     timeout = result.timeout;
+    upstreamUrl = result.target;
     const upstream = result.response;
+    if (!upstream.ok) console.warn('[资源代理][上游 HTTP 异常]', { requestUrl, upstreamUrl: result.target, status: upstream.status, statusText: upstream.statusText });
     if (rewardDebug) {
       console.info('[剧情奖励][资源服务器响应]', {
         path: resourcePath,
@@ -163,20 +218,22 @@ async function proxyResource(req, res, url) {
       res.end();
       return;
     }
-    await pipeline(Readable.fromWeb(upstream.body), res);
+    await streamUpstreamBody(upstream.body, req, res);
   } catch (error) {
-    if (url.searchParams.get('__ba_reward_debug') === '1') {
-      console.error('[剧情奖励][资源服务器请求失败]', { path: resourcePath, error: String(error?.message || error), triedOrigins: resourceOrigins });
-    }
-    if (!res.headersSent) {
+    const clientDisconnected = req.aborted || res.destroyed || error?.message === 'CLIENT_DISCONNECTED';
+    const detail = String(error?.message || error);
+    if (!clientDisconnected) console.error('[资源代理][资源加载失败]', { requestUrl, upstreamUrl: upstreamUrl || error?.resourceUrl || "", resourcePath, errorName: error?.name || 'Error', detail, triedResourceUrls: error?.triedResourceUrls || [upstreamUrl || error?.resourceUrl].filter(Boolean), triedOrigins: resourceOrigins });
+    if (!res.headersSent && !clientDisconnected) {
       const timedOut = error?.name === 'AbortError';
       json(res, timedOut ? 504 : 502, {
-        message: timedOut ? '资源 CDN 请求超时。' : '所有资源 CDN 请求均失败。',
-        detail: String(error?.message || error),
+        message: timedOut ? '资源 CDN 请求超时。' : '资源 CDN 响应中断或请求失败。',
+        detail,
+        resourcePath,
         triedOrigins: resourceOrigins
       });
-    } else if (!res.destroyed) {
-      res.destroy(error);
+    } else if (!res.destroyed && !res.writableEnded) {
+      // 响应头已发送时不能再返回 JSON；无 error 参数销毁响应，避免再触发未处理的 error 事件。
+      res.destroy();
     }
   } finally {
     if (timeout) clearTimeout(timeout);
@@ -199,10 +256,13 @@ async function proxyDataDB(req, res, url) {
     return true;
   }
   let timeout;
+  let upstreamUrl = "";
   try {
     const result = await requestResourceUpstream(`data/${requestedName}`, url.searchParams, { method: req.method, headers: { Accept: requestedName === 'DB.manifest.json' ? 'application/json' : 'application/octet-stream' } }, 120000);
     timeout = result.timeout;
+    upstreamUrl = result.target;
     const upstream = result.response;
+    if (!upstream.ok) console.warn('[Data DB 代理][上游 HTTP 异常]', { requestUrl: req.url, upstreamUrl: result.target, status: upstream.status, statusText: upstream.statusText });
     const headers = getUpstreamResponseHeaders(upstream, requestedName);
     headers['Cache-Control'] = 'no-store';
     res.writeHead(upstream.status, headers);
@@ -210,18 +270,22 @@ async function proxyDataDB(req, res, url) {
       res.end();
       return true;
     }
-    await pipeline(Readable.fromWeb(upstream.body), res);
+    await streamUpstreamBody(upstream.body, req, res);
     return true;
   } catch (error) {
-    if (!res.headersSent) {
+    const clientDisconnected = req.aborted || res.destroyed || error?.message === 'CLIENT_DISCONNECTED';
+    const detail = String(error?.message || error);
+    if (!clientDisconnected) console.error('[Data DB 代理][下载失败]', { requestUrl: req.url, upstreamUrl: upstreamUrl || error?.resourceUrl || "", requestedName, errorName: error?.name || 'Error', detail, triedResourceUrls: error?.triedResourceUrls || [upstreamUrl || error?.resourceUrl].filter(Boolean), triedOrigins: resourceOrigins });
+    if (!res.headersSent && !clientDisconnected) {
       const timedOut = error?.name === 'AbortError';
       json(res, timedOut ? 504 : 502, {
-        message: timedOut ? '请求资源 CDN 超时。' : '请求资源 CDN 失败。',
-        detail: String(error?.message || error),
+        message: timedOut ? '请求资源 CDN 超时。' : '请求资源 CDN 响应中断或失败。',
+        detail,
+        requestedName,
         triedOrigins: resourceOrigins
       });
-    } else if (!res.destroyed) {
-      res.destroy(error);
+    } else if (!res.destroyed && !res.writableEnded) {
+      res.destroy();
     }
     return true;
   } finally {

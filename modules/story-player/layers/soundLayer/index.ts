@@ -19,6 +19,7 @@ function getAudio(url: string): Howl {
       src: url,
       autoplay: false,
       preload: true,
+      onloaderror: (_, error) => console.error("[资源加载失败]", { url, source: "Howler sound layer", reason: String(error || "音频加载或解码失败") }),
     });
     audioMap.set(url, newAudio);
     return newAudio;

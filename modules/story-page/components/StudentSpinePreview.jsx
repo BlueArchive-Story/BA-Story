@@ -2,14 +2,18 @@ import React, { useEffect, useRef, useState } from "react";
 import { Application } from "pixi.js";
 import { LoadingNowAnimation } from "./LoadingNowAnimation";
 import { loadCharacterSpineForPreview, Character_Initial_Pivot_Proportion, calcCharacterYAndScale } from "../../story-player/public.ts";
-import { hasAnimation } from "../../../shared/utils.ts";
+import { getResourcesUrl, hasAnimation } from "../../../shared/utils.ts";
 
 export function StudentSpinePreview({ resourceName, label, t }) {
     const containerRef = useRef(null);
     const [loadState, setLoadState] = useState("loading");
     useEffect(() => {
         const container = containerRef.current;
-        if (!container || !resourceName) { setLoadState("error"); return undefined; }
+        if (!container || !resourceName) {
+            if (!resourceName) console.error("[资源加载失败]", { url: "(角色 Spine 资源名为空)", source: "Affinity Spine preview", reason: "CharacterExcel / CostumeExcel 未提供可用的角色 Spine 名称" });
+            setLoadState("error");
+            return undefined;
+        }
         let disposed = false;
         let app = null;
         let spine = null;
@@ -56,7 +60,11 @@ export function StudentSpinePreview({ resourceName, label, t }) {
                 }
                 if (!disposed) setLoadState("loaded");
             } catch (error) {
-                if (!disposed) setLoadState("error");
+                if (!disposed) {
+                    const url = resourceName ? getResourcesUrl("characterSpine", resourceName) : "(角色 Spine 资源名为空)";
+                    console.error("[资源加载失败]", { url, atlasUrl: url.replace(/\.skel(?:[?#].*)?$/i, ".atlas"), source: "Affinity Spine preview", reason: String(error?.message || error) });
+                    setLoadState("error");
+                }
             }
         };
         void mountPreview();

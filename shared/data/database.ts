@@ -425,45 +425,51 @@ function createScopedProgress(kind: DatabaseKind, callback?: DataDBProgressCallb
 }
 
 async function fetchRemoteDB(entry: RemoteDatabase, onProgress?: DataDBProgressCallback): Promise<Uint8Array> {
-  const response = await fetch(`/api/data-db/${encodeURIComponent(entry.file)}?v=${encodeURIComponent(entry.sha256)}`, { method: "GET", cache: "no-store" });
-  if (!response.ok) {
-    const detail = await response.text().catch(() => "");
-    throw new Error(`下载 ${entry.file} 失败：HTTP ${response.status}${detail ? `\n${detail.slice(0, 2000)}` : ""}`);
-  }
-  const total = Number(response.headers.get("Content-Length")) || undefined;
-  const reader = response.body?.getReader();
-  let bytes: Uint8Array;
-  if (!reader) {
-    bytes = new Uint8Array(await response.arrayBuffer());
-    reportProgress(onProgress, "downloading", 70, bytes.byteLength, total || bytes.byteLength);
-  } else {
-    const chunks: Uint8Array[] = [];
-    let loaded = 0;
-    reportProgress(onProgress, "downloading", 12, 0, total);
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      if (!value) continue;
-      chunks.push(value);
-      loaded += value.byteLength;
-      const progress = total ? 12 + Math.min(58, loaded / total * 58) : 12;
-      reportProgress(onProgress, "downloading", progress, loaded, total);
+  const resourceUrl = `/api/data-db/${encodeURIComponent(entry.file)}?v=${encodeURIComponent(entry.sha256)}`;
+  try {
+    const response = await fetch(resourceUrl, { method: "GET", cache: "no-store" });
+    if (!response.ok) {
+      const detail = await response.text().catch(() => "");
+      throw new Error(`下载 ${entry.file} 失败：HTTP ${response.status}${detail ? `\n${detail.slice(0, 2000)}` : ""}`);
     }
-    bytes = new Uint8Array(loaded);
-    let offset = 0;
-    for (const chunk of chunks) {
-      bytes.set(chunk, offset);
-      offset += chunk.byteLength;
+    const total = Number(response.headers.get("Content-Length")) || undefined;
+    const reader = response.body?.getReader();
+    let bytes: Uint8Array;
+    if (!reader) {
+      bytes = new Uint8Array(await response.arrayBuffer());
+      reportProgress(onProgress, "downloading", 70, bytes.byteLength, total || bytes.byteLength);
+    } else {
+      const chunks: Uint8Array[] = [];
+      let loaded = 0;
+      reportProgress(onProgress, "downloading", 12, 0, total);
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (!value) continue;
+        chunks.push(value);
+        loaded += value.byteLength;
+        const progress = total ? 12 + Math.min(58, loaded / total * 58) : 12;
+        reportProgress(onProgress, "downloading", progress, loaded, total);
+      }
+      bytes = new Uint8Array(loaded);
+      let offset = 0;
+      for (const chunk of chunks) {
+        bytes.set(chunk, offset);
+        offset += chunk.byteLength;
+      }
+      reportProgress(onProgress, "downloading", 70, loaded, total || loaded);
     }
-    reportProgress(onProgress, "downloading", 70, loaded, total || loaded);
+    reportProgress(onProgress, "verifying", 74, bytes.byteLength, total || bytes.byteLength);
+    const actualHash = await sha256(bytes);
+    if (actualHash !== entry.sha256.toLowerCase()) throw new Error(`${entry.file} SHA-256 校验失败：期望 ${entry.sha256}，实际 ${actualHash}`);
+    reportProgress(onProgress, "verifying", 77, bytes.byteLength, total || bytes.byteLength);
+    return bytes;
+  } catch (error) {
+    const detail = String((error as Error)?.message || error);
+    console.error("[资源加载失败]", { url: new URL(resourceUrl, window.location.href).href, source: "Data DB download", reason: detail });
+    throw new Error(`下载 ${entry.file} 失败；资源 URL: ${new URL(resourceUrl, window.location.href).href}；${detail}`);
   }
-  reportProgress(onProgress, "verifying", 74, bytes.byteLength, total || bytes.byteLength);
-  const actualHash = await sha256(bytes);
-  if (actualHash !== entry.sha256.toLowerCase()) throw new Error(`${entry.file} SHA-256 校验失败：期望 ${entry.sha256}，实际 ${actualHash}`);
-  reportProgress(onProgress, "verifying", 77, bytes.byteLength, total || bytes.byteLength);
-  return bytes;
 }
-
 function installDatabase(kind: DatabaseKind, files: Map<string, StoredFileContent>): void {
   if (kind === "main") {
     rawMainFiles = files;
