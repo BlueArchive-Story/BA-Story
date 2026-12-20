@@ -26,7 +26,7 @@ function usage() {
 }
 
 function parseOptions(options) {
-  const result = { database: 'both', quality: 10, hashes: {} };
+  const result = { database: 'both', quality: 11, hashes: {} };
   let genericHash = '';
   let genericHashProvided = false;
   let databaseProvided = false;

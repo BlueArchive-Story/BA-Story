@@ -6,10 +6,12 @@
 node scripts/build-data-db.mjs ./data ./deploy/data --database=both
 ```
 
-默认使用 Brotli 10，并与 gzip 9 比较，选择体积更小的结果。需要更高压缩等级时可以执行：
+默认使用最高等级 Brotli 11，并与 gzip 9 比较，选择体积更小的结果。需要降低构建耗时、接受稍大的文件时，可以显式使用 Brotli 10：
+
+JSON 在构建时会先解析为结构化数据，再编码为 MemoryPack；因此 JSON 缩进、换行以及冒号/逗号周围的格式空白不会写入 DB，相当于已自动完成 JSON 语法级压缩。字符串值中的空格会保留，因为它们可能属于剧情对白、英文文本或本地化内容；不要对所有字符串做全局去空格处理。
 
 ```bash
-node scripts/build-data-db.mjs ./data ./deploy/data --database=both --brotli-quality=11
+node scripts/build-data-db.mjs ./data ./deploy/data --database=both --brotli-quality=10
 ```
 
 也可以只构建其中一份数据库。普通数据库和剧情数据库独立打包、独立计算 SHA-256；单库模式只会覆盖被选择的 DB 文件和对应 MemoryPack 结构文件，不会重新生成或覆盖另一份数据库。

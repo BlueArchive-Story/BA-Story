@@ -264,6 +264,8 @@ def main() -> None:
         folded_paths.add(folded)
 
         content = path.read_text(encoding="utf-8-sig")
+        # json.loads 会自动丢弃 JSON 语法中的缩进、换行和分隔符空白；
+        # 不要删除字符串值中的空白，否则会破坏剧情对白、英文文本和本地化内容。
         value = json.loads(content, parse_constant=lambda token: (_ for _ in ()).throw(ValueError(f"非标准 JSON 数值：{token}")))
         groups[kind].append((relative_path, value, content))
 
