@@ -39,6 +39,36 @@ function listFiles(directory) {
   });
 }
 
+function docsMarkdownAssets() {
+  const docsRoot = resolve(root, 'docs');
+  return {
+    name: 'docs-markdown-assets',
+    configureServer(server) {
+      server.middlewares.use('/docs-content/', (req, res, next) => {
+        let pathname;
+        try { pathname = decodeURIComponent(new URL(req.url || '/', 'http://localhost').pathname); }
+        catch { next(); return; }
+        if (!/\.md$/i.test(pathname)) { next(); return; }
+        const candidate = resolve(docsRoot, `.${pathname}`);
+        if (!candidate.startsWith(`${docsRoot}${sep}`)) { next(); return; }
+        try {
+          if (!statSync(candidate).isFile()) { next(); return; }
+          res.statusCode = 200;
+          res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+          res.setHeader('Cache-Control', 'no-cache');
+          res.end(readFileSync(candidate));
+        } catch { next(); }
+      });
+    },
+    generateBundle() {
+      for (const file of listFiles(docsRoot).filter(path => extname(path).toLowerCase() === '.md')) {
+        const fileName = relative(docsRoot, file).split(sep).join('/');
+        this.emitFile({ type: 'asset', fileName: `docs-content/${fileName}`, source: readFileSync(file) });
+      }
+    }
+  };
+}
+
 function privateAuthAssets() {
   if (!hasPrivateAuth) return { name: 'private-auth-assets-disabled' };
   return {
@@ -82,6 +112,7 @@ export default defineConfig(() => ({
     AutoImport({ resolvers: [ElementPlusResolver()] }),
     Components({ resolvers: [ElementPlusResolver()] }),
     ElementPlus({ useSource: true }),
+    docsMarkdownAssets(),
     privateAuthAssets()
   ],
   resolve: {

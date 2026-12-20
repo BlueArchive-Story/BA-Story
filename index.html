@@ -10,6 +10,9 @@
     <meta property="og:description" content="蔚蓝档案剧情阅读与回顾站。" />
     <meta name="twitter:card" content="summary" />
     <title>蔚蓝档案剧情站</title>
+    <script>
+      if (location.pathname === "/docs/") history.replaceState(null, "", `/docs${location.search}${location.hash}`);
+    </script>
     <link rel="preconnect" href="https://webcnstatic.yostar.net" crossorigin />
     <script>
       if (/BiliApp|哔哩哔哩|bilibili/i.test(navigator.userAgent || "")) {
