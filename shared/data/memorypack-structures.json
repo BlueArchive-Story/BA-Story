@@ -88,6 +88,489 @@
         ]
       }
     },
+    "CharacterExcel.json": {
+      "type": "array",
+      "item": {
+        "type": "object",
+        "fields": [
+          {
+            "name": "Id",
+            "schema": {
+              "type": "int32"
+            },
+            "optional": false
+          },
+          {
+            "name": "DevName",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "CostumeGroupId",
+            "schema": {
+              "type": "int32"
+            },
+            "optional": false
+          },
+          {
+            "name": "IsPlayable",
+            "schema": {
+              "type": "bool"
+            },
+            "optional": false
+          },
+          {
+            "name": "ProductionStep",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "CollectionVisible",
+            "schema": {
+              "type": "bool"
+            },
+            "optional": false
+          },
+          {
+            "name": "ReleaseDate",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "CollectionVisibleStartDate",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "CollectionVisibleEndDate",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "IsPlayableCharacter",
+            "schema": {
+              "type": "bool"
+            },
+            "optional": false
+          },
+          {
+            "name": "LocalizeEtcId",
+            "schema": {
+              "type": "int64"
+            },
+            "optional": false
+          },
+          {
+            "name": "Rarity",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "IsNPC",
+            "schema": {
+              "type": "bool"
+            },
+            "optional": false
+          },
+          {
+            "name": "TacticEntityType",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "CanSurvive",
+            "schema": {
+              "type": "bool"
+            },
+            "optional": false
+          },
+          {
+            "name": "IsDummy",
+            "schema": {
+              "type": "bool"
+            },
+            "optional": false
+          },
+          {
+            "name": "SubPartsCount",
+            "schema": {
+              "type": "int32"
+            },
+            "optional": false
+          },
+          {
+            "name": "TacticRole",
+            "schema": {
+              "type": "float64"
+            },
+            "optional": false
+          },
+          {
+            "name": "WeaponType",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "TacticRange",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "BulletType",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "ArmorType",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "AimIKType",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "School",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "Club",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "DefaultStarGrade",
+            "schema": {
+              "type": "int32"
+            },
+            "optional": false
+          },
+          {
+            "name": "MaxStarGrade",
+            "schema": {
+              "type": "int32"
+            },
+            "optional": false
+          },
+          {
+            "name": "StatLevelUpType",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "SquadType",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "Jumpable",
+            "schema": {
+              "type": "bool"
+            },
+            "optional": false
+          },
+          {
+            "name": "PersonalityId",
+            "schema": {
+              "type": "int32"
+            },
+            "optional": false
+          },
+          {
+            "name": "CharacterAIId",
+            "schema": {
+              "type": "int32"
+            },
+            "optional": false
+          },
+          {
+            "name": "ExternalBTId",
+            "schema": {
+              "type": "int32"
+            },
+            "optional": false
+          },
+          {
+            "name": "MainCombatStyleId",
+            "schema": {
+              "type": "int32"
+            },
+            "optional": false
+          },
+          {
+            "name": "CombatStyleIndex",
+            "schema": {
+              "type": "int32"
+            },
+            "optional": false
+          },
+          {
+            "name": "UseRepStyleOnCharacterGrowth",
+            "schema": {
+              "type": "bool"
+            },
+            "optional": false
+          },
+          {
+            "name": "ScenarioCharacter",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "SpawnTemplateId",
+            "schema": {
+              "type": "int64"
+            },
+            "optional": false
+          },
+          {
+            "name": "FavorLevelupType",
+            "schema": {
+              "type": "int32"
+            },
+            "optional": false
+          },
+          {
+            "name": "EquipmentSlot",
+            "schema": {
+              "type": "array",
+              "item": {
+                "type": "string"
+              }
+            },
+            "optional": false
+          },
+          {
+            "name": "WeaponLocalizeId",
+            "schema": {
+              "type": "int64"
+            },
+            "optional": false
+          },
+          {
+            "name": "DisplayEnemyInfo",
+            "schema": {
+              "type": "bool"
+            },
+            "optional": false
+          },
+          {
+            "name": "BodyRadius",
+            "schema": {
+              "type": "int32"
+            },
+            "optional": false
+          },
+          {
+            "name": "RandomEffectRadius",
+            "schema": {
+              "type": "int32"
+            },
+            "optional": false
+          },
+          {
+            "name": "TargetGuideScale",
+            "schema": {
+              "type": "float64"
+            },
+            "optional": false
+          },
+          {
+            "name": "HPBarHide",
+            "schema": {
+              "type": "bool"
+            },
+            "optional": false
+          },
+          {
+            "name": "HpBarHeight",
+            "schema": {
+              "type": "float64"
+            },
+            "optional": false
+          },
+          {
+            "name": "HighlightFloaterHeight",
+            "schema": {
+              "type": "float64"
+            },
+            "optional": false
+          },
+          {
+            "name": "EmojiOffsetX",
+            "schema": {
+              "type": "float64"
+            },
+            "optional": false
+          },
+          {
+            "name": "EmojiOffsetY",
+            "schema": {
+              "type": "float64"
+            },
+            "optional": false
+          },
+          {
+            "name": "MoveStartFrame",
+            "schema": {
+              "type": "int32"
+            },
+            "optional": false
+          },
+          {
+            "name": "MoveEndFrame",
+            "schema": {
+              "type": "int32"
+            },
+            "optional": false
+          },
+          {
+            "name": "JumpMotionFrame",
+            "schema": {
+              "type": "int32"
+            },
+            "optional": false
+          },
+          {
+            "name": "AppearFrame",
+            "schema": {
+              "type": "int32"
+            },
+            "optional": false
+          },
+          {
+            "name": "CanMove",
+            "schema": {
+              "type": "bool"
+            },
+            "optional": false
+          },
+          {
+            "name": "CanFix",
+            "schema": {
+              "type": "bool"
+            },
+            "optional": false
+          },
+          {
+            "name": "CanCrowdControl",
+            "schema": {
+              "type": "bool"
+            },
+            "optional": false
+          },
+          {
+            "name": "CanBattleItemMove",
+            "schema": {
+              "type": "bool"
+            },
+            "optional": false
+          },
+          {
+            "name": "IgnoreObstacle",
+            "schema": {
+              "type": "bool"
+            },
+            "optional": false
+          },
+          {
+            "name": "IsAirUnit",
+            "schema": {
+              "type": "bool"
+            },
+            "optional": false
+          },
+          {
+            "name": "AirUnitHeight",
+            "schema": {
+              "type": "int32"
+            },
+            "optional": false
+          },
+          {
+            "name": "Tags",
+            "schema": {
+              "type": "array",
+              "item": {
+                "type": "string"
+              }
+            },
+            "optional": false
+          },
+          {
+            "name": "SecretStoneItemId",
+            "schema": {
+              "type": "int32"
+            },
+            "optional": false
+          },
+          {
+            "name": "SecretStoneItemAmount",
+            "schema": {
+              "type": "int32"
+            },
+            "optional": false
+          },
+          {
+            "name": "CharacterPieceItemId",
+            "schema": {
+              "type": "int32"
+            },
+            "optional": false
+          },
+          {
+            "name": "CharacterPieceItemAmount",
+            "schema": {
+              "type": "int32"
+            },
+            "optional": false
+          },
+          {
+            "name": "CombineRecipeId",
+            "schema": {
+              "type": "int32"
+            },
+            "optional": false
+          }
+        ]
+      }
+    },
     "CostumeExcel.json": {
       "type": "array",
       "item": {
@@ -101,9 +584,72 @@
             "optional": false
           },
           {
+            "name": "CostumeUniqueId",
+            "schema": {
+              "type": "int32"
+            },
+            "optional": false
+          },
+          {
             "name": "DevName",
             "schema": {
               "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "ProductionStep",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "IsDefault",
+            "schema": {
+              "type": "bool"
+            },
+            "optional": false
+          },
+          {
+            "name": "CollectionVisible",
+            "schema": {
+              "type": "bool"
+            },
+            "optional": false
+          },
+          {
+            "name": "ReleaseDate",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "CollectionVisibleStartDate",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "CollectionVisibleEndDate",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "Rarity",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "CharacterSkillListGroupId",
+            "schema": {
+              "type": "int32"
             },
             "optional": false
           },
@@ -129,6 +675,72 @@
             "optional": false
           },
           {
+            "name": "SpineResourceNameDiorama",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "SpineResourceNameDioramaForFormConversion",
+            "schema": {
+              "type": "array",
+              "item": {
+                "type": "string"
+              }
+            },
+            "optional": false
+          },
+          {
+            "name": "EntityMaterialType",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "ModelPrefabName",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "AnimatorName",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "CafeModelPrefabName",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "EchelonModelPrefabName",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "StrategyModelPrefabName",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "TextureDir",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
             "name": "CollectionTexturePath",
             "schema": {
               "type": "string"
@@ -143,21 +755,716 @@
             "optional": false
           },
           {
-            "name": "School",
+            "name": "CombatStyleTexturePath",
             "schema": {
               "type": "string"
             },
             "optional": false
           },
           {
-            "name": "Club",
+            "name": "UseObjectHPBAR",
+            "schema": {
+              "type": "bool"
+            },
+            "optional": false
+          },
+          {
+            "name": "TextureBoss",
             "schema": {
               "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "TextureSkillCard",
+            "schema": {
+              "type": "array",
+              "item": {
+                "type": "string"
+              }
+            },
+            "optional": false
+          },
+          {
+            "name": "TextureGachaCard",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "InformationPacel",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "AnimationSSR",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "EnterStrategyAnimationName",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "AnimationValidator",
+            "schema": {
+              "type": "bool"
+            },
+            "optional": false
+          },
+          {
+            "name": "CharacterVoiceGroupId",
+            "schema": {
+              "type": "int32"
+            },
+            "optional": false
+          },
+          {
+            "name": "ShowObjectHpStatus",
+            "schema": {
+              "type": "bool"
+            },
+            "optional": false
+          }
+        ]
+      }
+    },
+    "CurrencyExcel.json": {
+      "type": "array",
+      "item": {
+        "type": "object",
+        "fields": [
+          {
+            "name": "ID",
+            "schema": {
+              "type": "int32"
+            },
+            "optional": false
+          },
+          {
+            "name": "LocalizeEtcId",
+            "schema": {
+              "type": "int64"
+            },
+            "optional": false
+          },
+          {
+            "name": "CurrencyType",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "CurrencyName",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "Icon",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "Rarity",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "AutoChargeMsc",
+            "schema": {
+              "type": "int32"
+            },
+            "optional": false
+          },
+          {
+            "name": "AutoChargeAmount",
+            "schema": {
+              "type": "int32"
+            },
+            "optional": false
+          },
+          {
+            "name": "CurrencyOverChargeType",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "CurrencyAdditionalChargeType",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "ChargeLimit",
+            "schema": {
+              "type": "int32"
+            },
+            "optional": false
+          },
+          {
+            "name": "OverChargeLimit",
+            "schema": {
+              "type": "int32"
+            },
+            "optional": false
+          },
+          {
+            "name": "SpriteName",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "DailyRefillType",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "DailyRefillAmount",
+            "schema": {
+              "type": "int32"
+            },
+            "optional": false
+          },
+          {
+            "name": "DailyRefillTime",
+            "schema": {
+              "type": "array",
+              "item": {
+                "type": "int32"
+              }
+            },
+            "optional": false
+          },
+          {
+            "name": "ExpirationDateTime",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "ExpirationNotifyDateIn",
+            "schema": {
+              "type": "int32"
+            },
+            "optional": false
+          },
+          {
+            "name": "ExpiryChangeParcelType",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "ExpiryChangeId",
+            "schema": {
+              "type": "int32"
+            },
+            "optional": false
+          },
+          {
+            "name": "ExpiryChangeAmount",
+            "schema": {
+              "type": "int32"
+            },
+            "optional": false
+          },
+          {
+            "name": "ResetType",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "ResetAmount",
+            "schema": {
+              "type": "int32"
+            },
+            "optional": false
+          }
+        ]
+      }
+    },
+    "EmblemExcel.json": {
+      "type": "array",
+      "item": {
+        "type": "object",
+        "fields": [
+          {
+            "name": "Id",
+            "schema": {
+              "type": "int32"
+            },
+            "optional": false
+          },
+          {
+            "name": "Category",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "Rarity",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "DisplayOrder",
+            "schema": {
+              "type": "int32"
+            },
+            "optional": false
+          },
+          {
+            "name": "LocalizeEtcId",
+            "schema": {
+              "type": "int64"
+            },
+            "optional": false
+          },
+          {
+            "name": "LocalizeCodeId",
+            "schema": {
+              "type": "int64"
+            },
+            "optional": false
+          },
+          {
+            "name": "UseAtLocalizeId",
+            "schema": {
+              "type": "int32"
+            },
+            "optional": false
+          },
+          {
+            "name": "EmblemTextVisible",
+            "schema": {
+              "type": "bool"
+            },
+            "optional": false
+          },
+          {
+            "name": "IconPath",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "EmblemIconPath",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "EmblemIconNumControl",
+            "schema": {
+              "type": "int32"
+            },
+            "optional": false
+          },
+          {
+            "name": "EmblemIconBGPath",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "EmblemBGPathJp",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "EmblemBGPathKr",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "EmblemEffectPath",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "DisplayType",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "DisplayStartDate",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "DisplayEndDate",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "DislpayFavorLevel",
+            "schema": {
+              "type": "int32"
+            },
+            "optional": false
+          },
+          {
+            "name": "CheckPassType",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "EmblemParameter",
+            "schema": {
+              "type": "int32"
+            },
+            "optional": false
+          },
+          {
+            "name": "CheckPassCount",
+            "schema": {
+              "type": "int32"
+            },
+            "optional": false
+          }
+        ]
+      }
+    },
+    "ItemExcel.json": {
+      "type": "array",
+      "item": {
+        "type": "object",
+        "fields": [
+          {
+            "name": "Id",
+            "schema": {
+              "type": "int32"
+            },
+            "optional": true
+          },
+          {
+            "name": "GroupId",
+            "schema": {
+              "type": "int32"
+            },
+            "optional": true
+          },
+          {
+            "name": "Rarity",
+            "schema": {
+              "type": "string"
+            },
+            "optional": true
+          },
+          {
+            "name": "ProductionStep",
+            "schema": {
+              "type": "string"
+            },
+            "optional": true
+          },
+          {
+            "name": "LocalizeEtcId",
+            "schema": {
+              "type": "int64"
+            },
+            "optional": true
+          },
+          {
+            "name": "ItemCategory",
+            "schema": {
+              "type": "string"
+            },
+            "optional": true
+          },
+          {
+            "name": "Quality",
+            "schema": {
+              "type": "int32"
+            },
+            "optional": true
+          },
+          {
+            "name": "Icon",
+            "schema": {
+              "type": "string"
+            },
+            "optional": true
+          },
+          {
+            "name": "SpriteName",
+            "schema": {
+              "type": "string"
+            },
+            "optional": true
+          },
+          {
+            "name": "StackableMax",
+            "schema": {
+              "type": "int32"
+            },
+            "optional": true
+          },
+          {
+            "name": "StackableFunction",
+            "schema": {
+              "type": "int32"
+            },
+            "optional": true
+          },
+          {
+            "name": "ImmediateUse",
+            "schema": {
+              "type": "bool"
+            },
+            "optional": true
+          },
+          {
+            "name": "UsingResultParcelType",
+            "schema": {
+              "type": "string"
+            },
+            "optional": true
+          },
+          {
+            "name": "UsingResultId",
+            "schema": {
+              "type": "int32"
+            },
+            "optional": true
+          },
+          {
+            "name": "UsingResultAmount",
+            "schema": {
+              "type": "int32"
+            },
+            "optional": true
+          },
+          {
+            "name": "MailType",
+            "schema": {
+              "type": "string"
+            },
+            "optional": true
+          },
+          {
+            "name": "ExpiryChangeParcelType",
+            "schema": {
+              "type": "string"
+            },
+            "optional": true
+          },
+          {
+            "name": "ExpiryChangeId",
+            "schema": {
+              "type": "int32"
+            },
+            "optional": true
+          },
+          {
+            "name": "ExpiryChangeAmount",
+            "schema": {
+              "type": "int32"
+            },
+            "optional": true
+          },
+          {
+            "name": "CanTierUpgrade",
+            "schema": {
+              "type": "bool"
+            },
+            "optional": true
+          },
+          {
+            "name": "TierUpgradeRecipeCraftId",
+            "schema": {
+              "type": "int32"
+            },
+            "optional": true
+          },
+          {
+            "name": "Tags",
+            "schema": {
+              "type": "array",
+              "item": {
+                "type": "string"
+              }
+            },
+            "optional": true
+          },
+          {
+            "name": "IsCollaboration",
+            "schema": {
+              "type": "bool"
+            },
+            "optional": true
+          },
+          {
+            "name": "CraftQualityTier0",
+            "schema": {
+              "type": "int32"
+            },
+            "optional": true
+          },
+          {
+            "name": "CraftQualityTier1",
+            "schema": {
+              "type": "int32"
+            },
+            "optional": true
+          },
+          {
+            "name": "CraftQualityTier2",
+            "schema": {
+              "type": "int32"
+            },
+            "optional": true
+          },
+          {
+            "name": "ShiftingCraftQuality",
+            "schema": {
+              "type": "int32"
+            },
+            "optional": true
+          },
+          {
+            "name": "MaxGiftTags",
+            "schema": {
+              "type": "int32"
+            },
+            "optional": true
+          },
+          {
+            "name": "ShopCategory",
+            "schema": {
+              "type": "array",
+              "item": {
+                "type": "float64"
+              }
+            },
+            "optional": true
+          },
+          {
+            "name": "ExpirationDateTime",
+            "schema": {
+              "type": "string"
+            },
+            "optional": true
+          },
+          {
+            "name": "ExpirationNotifyDateIn",
+            "schema": {
+              "type": "int32"
+            },
+            "optional": true
+          },
+          {
+            "name": "IsOverrideExpiration",
+            "schema": {
+              "type": "bool"
+            },
+            "optional": true
+          },
+          {
+            "name": "ShortcutTypeId",
+            "schema": {
+              "type": "int32"
+            },
+            "optional": true
+          },
+          {
+            "name": "GachaTicket",
+            "schema": {
+              "type": "string"
+            },
+            "optional": true
+          },
+          {
+            "name": "AlertPopupId",
+            "schema": {
+              "type": "int32"
+            },
+            "optional": true
+          },
+          {
+            "name": "ShiftingCraftRecipe",
+            "schema": {
+              "type": "int32"
+            },
+            "optional": true
+          },
+          {
+            "name": "ShowContents",
+            "schema": {
+              "type": "bool"
+            },
+            "optional": true
+          }
+        ]
+      }
+    },
+    "LocalizeEtcExcel.json": {
+      "type": "array",
+      "item": {
+        "type": "object",
+        "fields": [
+          {
+            "name": "Key",
+            "schema": {
+              "type": "int64"
             },
             "optional": false
           },
           {
             "name": "NameKr",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "DescriptionKr",
             "schema": {
               "type": "string"
             },
@@ -171,7 +1478,21 @@
             "optional": false
           },
           {
-            "name": "NameCn",
+            "name": "DescriptionJp",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "NameTh",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "DescriptionTh",
             "schema": {
               "type": "string"
             },
@@ -185,7 +1506,35 @@
             "optional": false
           },
           {
+            "name": "DescriptionTw",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
             "name": "NameEn",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "DescriptionEn",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "NameCn",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "DescriptionCn",
             "schema": {
               "type": "string"
             },
@@ -578,6 +1927,63 @@
         ]
       }
     },
+    "ScenarioModeRewardExcel.json": {
+      "type": "array",
+      "item": {
+        "type": "object",
+        "fields": [
+          {
+            "name": "ScenarioModeRewardId",
+            "schema": {
+              "type": "int32"
+            },
+            "optional": false
+          },
+          {
+            "name": "RewardTag",
+            "schema": {
+              "type": "float64"
+            },
+            "optional": false
+          },
+          {
+            "name": "RewardProb",
+            "schema": {
+              "type": "int32"
+            },
+            "optional": false
+          },
+          {
+            "name": "RewardParcelType",
+            "schema": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          {
+            "name": "RewardParcelId",
+            "schema": {
+              "type": "int32"
+            },
+            "optional": false
+          },
+          {
+            "name": "RewardParcelAmount",
+            "schema": {
+              "type": "int32"
+            },
+            "optional": false
+          },
+          {
+            "name": "IsDisplayed",
+            "schema": {
+              "type": "bool"
+            },
+            "optional": false
+          }
+        ]
+      }
+    },
     "ScenarioTransitionExcel.json": {
       "type": "array",
       "item": {
@@ -691,5 +2097,5 @@
       }
     }
   },
-  "schemaHash": "923469f241ccc91a879bbd5eff1ad2061976e147e13758f28ba3b6e2620f4297"
+  "schemaHash": "87cec375e014a7f6cfcd3ba62393e7b5bfb574bceb4e4fc40780c50d28eddbc9"
 }

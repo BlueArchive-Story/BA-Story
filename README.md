@@ -1,6 +1,6 @@
 # Blue Archive Story
 
-这是公开版项目仓库，包含剧情大厅、剧情播放器、资源数据、通用设置和基础 Web 服务。
+这是公开版项目仓库，包含剧情页面、独立剧情播放器、共享资源数据、通用设置和基础 Web 服务。
 
 账号认证被拆分为独立的私有扩展。公开版不包含 Yostar 登录界面、认证协议实现、签名逻辑、验证码资源或快捷账号存储代码。
 
@@ -24,7 +24,7 @@ pnpm start
 pnpm dev
 ```
 
-公开版可以独立安装、构建和运行。它不提供账号登录服务，`/api/auth/session` 会返回未登录状态，登录相关 API 会返回 HTTP 503 和 `LOGIN_SERVICE_DISABLED`。剧情大厅、播放器及其他公开功能不依赖私有扩展。若私有仓库恰好位于默认同级目录，但本次希望构建公开版，请在构建和启动时将 `YOSTAR_PRIVATE_PATH` 指向一个不存在的目录，例如 `YOSTAR_PRIVATE_PATH=../no-private-extension`。
+公开版可以独立安装、构建和运行。它不提供账号登录服务，`/api/auth/session` 会返回未登录状态，登录相关 API 会返回 HTTP 503 和 `LOGIN_SERVICE_DISABLED`。剧情页面、播放器及其他公开功能不依赖私有扩展。若私有仓库恰好位于默认同级目录，但本次希望构建公开版，请在构建和启动时将 `YOSTAR_PRIVATE_PATH` 指向一个不存在的目录，例如 `YOSTAR_PRIVATE_PATH=../no-private-extension`。
 
 ## 与私有扩展组合
 
@@ -71,3 +71,16 @@ curl http://127.0.0.1:8787/api/health
 - 生产环境部署组合版时，构建和运行服务的服务器都必须能访问私有仓库工作目录。
 - 浏览器端功能在构建后会发送到访问者浏览器，因此前端代码无法对网站访问者保密。拆分只能保护 Git 仓库中的源代码以及留在服务端的认证实现；不要把账号密码、Token、私钥或其他凭据写入前端代码。
 - 快捷账号数据保存在服务运行用户主目录下的 `.local/share/yostar-sdk/quick-accounts`，不要提交到任何 Git 仓库。
+
+
+## 项目结构
+
+前端功能统一放在 `modules/`，每个目录对应一个可独立维护的业务模块：
+
+- `modules/story-page/`：剧情浏览页面，是当前应用入口。
+- `modules/story-player/`：剧情播放引擎，与页面模块分离；跨模块入口是 `modules/story-player/public.ts`。
+- `modules/lobby/`：为后续新大厅预留；新大厅不再沿用旧剧情页面目录。
+- `shared/`：跨模块共享的数据、文本、工具和样式。
+- `server/`、`scripts/`、`docs/`：分别存放服务端、维护脚本和项目文档。
+
+模块职责与协作边界见 [`modules/README.md`](modules/README.md)，提交与代码协作约定见 [`CONTRIBUTING.md`](CONTRIBUTING.md)。

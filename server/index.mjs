@@ -17,7 +17,7 @@ const distIndex = resolve(distRoot, 'index.html');
 const port = Number(process.env.PORT || 8787);
 const primaryResourceOrigin = (process.env.BA_STORY_DATA_URL || 'https://res.bluearchive.help/image/ba-all-data').trim().replace(/\/+$/, '');
 const configuredResourceOrigins = (process.env.BA_STORY_RESOURCE_URLS || '').split(/[;,\n]/).map(value => value.trim().replace(/\/+$/, '')).filter(Boolean);
-const resourceOrigins = [...new Set(configuredResourceOrigins.length ? configuredResourceOrigins : [primaryResourceOrigin, 'https://yuuka.cdn.diyigemt.com/image/ba-all-data'])];
+const resourceOrigins = [...new Set(configuredResourceOrigins.length ? configuredResourceOrigins : [primaryResourceOrigin, 'https://res.bluearchive.help/image/ba-all-data'])];
 const dataDBFiles = new Set(['DB', 'ScenarioScript.DB']);
 
 if (production && !existsSync(distIndex)) throw new Error('缺少 dist/index.html，请先执行 pnpm build。');
@@ -80,7 +80,7 @@ async function requestResourceUpstream(path, query, headers, timeoutMs = 90000) 
   for (let index = 0; index < resourceOrigins.length; index += 1) {
     const origin = resourceOrigins[index];
     const target = new URL(path.split('/').map(segment => encodeURIComponent(segment)).join('/'), `${origin}/`);
-    for (const [key, value] of query) if (key !== '__ba_retry') target.searchParams.append(key, value);
+    for (const [key, value] of query) if (key !== '__ba_retry' && key !== '__ba_reward_debug') target.searchParams.append(key, value);
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), timeoutMs);
     try {
@@ -138,6 +138,7 @@ async function proxyResource(req, res, url) {
     json(res, 400, { message: '资源路径无效。' });
     return;
   }
+  const rewardDebug = url.searchParams.get('__ba_reward_debug') === '1';
   const upstreamHeaders = { method: req.method, headers: { Accept: req.headers.accept || '*/*' } };
   for (const name of ['range', 'if-range', 'if-none-match', 'if-modified-since']) {
     if (req.headers[name]) upstreamHeaders.headers[name] = req.headers[name];
@@ -147,6 +148,16 @@ async function proxyResource(req, res, url) {
     const result = await requestResourceUpstream(resourcePath, url.searchParams, upstreamHeaders, 120000);
     timeout = result.timeout;
     const upstream = result.response;
+    if (rewardDebug) {
+      console.info('[剧情奖励][资源服务器响应]', {
+        path: resourcePath,
+        status: upstream.status,
+        origin: result.origin,
+        contentType: upstream.headers.get('content-type'),
+        contentLength: upstream.headers.get('content-length'),
+        method: req.method
+      });
+    }
     res.writeHead(upstream.status, getUpstreamResponseHeaders(upstream, resourcePath));
     if (req.method === 'HEAD' || !upstream.body) {
       res.end();
@@ -154,6 +165,9 @@ async function proxyResource(req, res, url) {
     }
     await pipeline(Readable.fromWeb(upstream.body), res);
   } catch (error) {
+    if (url.searchParams.get('__ba_reward_debug') === '1') {
+      console.error('[剧情奖励][资源服务器请求失败]', { path: resourcePath, error: String(error?.message || error), triedOrigins: resourceOrigins });
+    }
     if (!res.headersSent) {
       const timedOut = error?.name === 'AbortError';
       json(res, timedOut ? 504 : 502, {

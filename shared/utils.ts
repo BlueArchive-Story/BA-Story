@@ -1,5 +1,5 @@
-import type { OtherSoundsUrls, ResourcesTypes } from "../player-lib/types/resources";
-import type { BGEffectExcelTableItem } from "../player-lib/types/excels";
+import type { OtherSoundsUrls, ResourcesTypes } from "./types/resources";
+import type { BGEffectExcelTableItem } from "./types/excels";
 import type { Spine } from "@esotericsoftware/spine-pixi-v7";
 import { Howl } from "howler";
 
@@ -137,6 +137,10 @@ let otherSoundMap: OtherSoundsUrls = {
 /** 根据资源类型和参数生成统一资源地址。 */
 export function getPublicAssetUrl(filename: string): string {
   return `${import.meta.env.BASE_URL}assets/${String(filename).replace(/^\/+/, "")}`;
+}
+
+export function getOtherUIResourceUrl(filename: string): string {
+  return `${dataUrl}/UIs/Other/${String(filename).replace(/^\/+/, "")}`;
 }
 
 export const MAIN_STORY_RESOURCES = {

@@ -6,9 +6,7 @@
   "scripts": {
     "dev": "node server/index.mjs --dev",
     "build": "vite build",
-    "preview": "node server/index.mjs --prod",
     "build:data-db": "node scripts/build-data-db.mjs",
-    "dev:test": "node server/index.mjs --dev",
     "start": "node server/index.mjs --prod",
     "check:public": "node scripts/check-public-separation.mjs"
   },

@@ -21,7 +21,7 @@ const DB_MANIFEST_VERSION = 1;
 
 type DatabaseKind = "main" | "scenario";
 type StoredDBRecord = { hash: string; bytes: ArrayBuffer; savedAt: number };
-type RemoteDatabase = { file: string; sha256: string; fileCount: number };
+type RemoteDatabase = { file: string; sha256: string; fileCount?: number };
 type RemoteManifest = { format: string; formatVersion: number; databases: Record<DatabaseKind, RemoteDatabase> };
 type MemoryPackSchema =
   | { type: "null" | "bool" | "int32" | "int64" | "float64" | "string" | "any" }
@@ -396,7 +396,8 @@ async function fetchRemoteManifest(onProgress?: DataDBProgressCallback): Promise
       const expectedFiles: Record<DatabaseKind, string> = { main: "DB", scenario: "ScenarioScript.DB" };
       for (const kind of ["main", "scenario"] as const) {
         const entry = manifest.databases[kind];
-        if (!entry || entry.file !== expectedFiles[kind] || !DB_HASH_PATTERN.test(String(entry.sha256 || "")) || !Number.isInteger(entry.fileCount) || entry.fileCount <= 0) throw new Error(`DB.manifest.json 中的 ${kind} 数据库描述无效。`);
+        const hasFileCount = entry?.fileCount !== undefined;
+        if (!entry || entry.file !== expectedFiles[kind] || !DB_HASH_PATTERN.test(String(entry.sha256 || "")) || (hasFileCount && (!Number.isInteger(entry.fileCount) || Number(entry.fileCount) <= 0))) throw new Error(`DB.manifest.json 中的 ${kind} 数据库描述无效。`);
       }
       return manifest;
     } catch (error) {

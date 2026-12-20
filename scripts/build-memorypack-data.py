@@ -5,10 +5,10 @@ import json
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
+SCRIPT_DIRECTORY = Path(__file__).resolve().parent
+sys.path.insert(0, str(SCRIPT_DIRECTORY))
 
-from memorypack import MemoryPack, Writer
+from lib.memorypack import MemoryPack, Writer
 
 MAGIC = b"BAMPMDB2"
 FORMAT = "BA-MEMORYPACK-JSON-SCHEMA"
@@ -165,25 +165,6 @@ def collect_json_files(source: Path) -> list[Path]:
     return sorted(path for path in source.rglob("*") if path.is_file() and path.suffix.lower() == ".json")
 
 
-def validate_localize_excel(value) -> None:
-    fields = ["Key", "Kr", "Jp", "Th", "Tw", "En", "Cn"]
-    if not isinstance(value, list):
-        raise ValueError("LocalizeExcel.json 必须是数组。")
-    seen_keys = set()
-    for index, record in enumerate(value):
-        if not isinstance(record, dict) or list(record.keys()) != fields:
-            raise ValueError(f"LocalizeExcel.json 第 {index + 1} 条记录必须严格包含字段：{', '.join(fields)}。")
-        key = record["Key"]
-        if isinstance(key, bool) or not isinstance(key, int):
-            raise ValueError(f"LocalizeExcel.json 第 {index + 1} 条记录的 Key 必须是整数。")
-        if key in seen_keys:
-            raise ValueError(f"LocalizeExcel.json 存在重复 Key：{key}。")
-        seen_keys.add(key)
-        for field in fields[1:]:
-            if not isinstance(record[field], str):
-                raise ValueError(f"LocalizeExcel.json 第 {index + 1} 条记录的 {field} 必须是字符串。")
-
-
 def build_database(entries: list[tuple[str, object, str]], output_file: Path, schema_file: Path, scenario: bool) -> dict:
     directory_schemas = {}
     file_schemas = {}
@@ -195,7 +176,8 @@ def build_database(entries: list[tuple[str, object, str]], output_file: Path, sc
         directory_schemas[SCENARIO_DIRECTORY] = combined
     else:
         for relative_path, value, _ in entries:
-            file_schemas[relative_path] = infer_schema(value)
+            is_excel_db = relative_path.split("/", 1)[0].casefold() == "exceldb"
+            file_schemas[relative_path] = {"type": "any"} if is_excel_db else infer_schema(value)
 
     packed_files = []
     raw_bytes = 0
@@ -247,8 +229,8 @@ def build_database(entries: list[tuple[str, object, str]], output_file: Path, sc
 
 
 def main() -> None:
-    if len(sys.argv) != 7:
-        raise SystemExit("用法：python scripts/build-memorypack-data.py <source-dir> <main-pack> <scenario-pack> <main-schema> <scenario-schema> <stats-json>")
+    if len(sys.argv) not in (7, 8):
+        raise SystemExit("用法：python scripts/build-memorypack-data.py <source-dir> <main-pack> <scenario-pack> <main-schema> <scenario-schema> <stats-json> [main|scenario|both]")
 
     source_dir = Path(sys.argv[1]).resolve()
     main_output = Path(sys.argv[2]).resolve()
@@ -256,15 +238,15 @@ def main() -> None:
     main_schema_file = Path(sys.argv[4]).resolve()
     scenario_schema_file = Path(sys.argv[5]).resolve()
     stats_file = Path(sys.argv[6]).resolve()
+    selection = sys.argv[7] if len(sys.argv) == 8 else "both"
+    if selection not in {"main", "scenario", "both"}:
+        raise ValueError("数据库选择必须是 main、scenario 或 both。")
+    targets = {"main", "scenario"} if selection == "both" else {selection}
 
     if not source_dir.is_dir():
         raise FileNotFoundError(f"数据源目录不存在：{source_dir}")
 
     paths = collect_json_files(source_dir)
-    localize_file = source_dir / "LocalizeExcel.json"
-    if not localize_file.is_file():
-        raise FileNotFoundError(f"请将 LocalizeExcel.json 直接放入 DB 数据源目录：{localize_file}")
-
     path_entries = [(path, normalize_path(path.relative_to(source_dir).as_posix())) for path in paths]
     path_entries.sort(key=lambda entry: entry[1].casefold())
 
@@ -272,6 +254,10 @@ def main() -> None:
     folded_paths = set()
 
     for path, relative_path in path_entries:
+        is_scenario = relative_path.split("/", 1)[0].casefold() == SCENARIO_DIRECTORY.casefold() and "/" in relative_path
+        kind = "scenario" if is_scenario else "main"
+        if kind not in targets:
+            continue
         folded = relative_path.casefold()
         if folded in folded_paths:
             raise ValueError(f"发现大小写冲突的 JSON 路径：{relative_path}")
@@ -279,39 +265,33 @@ def main() -> None:
 
         content = path.read_text(encoding="utf-8-sig")
         value = json.loads(content, parse_constant=lambda token: (_ for _ in ()).throw(ValueError(f"非标准 JSON 数值：{token}")))
-        if relative_path.casefold() == "localizeexcel.json":
-            if relative_path != "LocalizeExcel.json":
-                raise ValueError("本地化文件必须使用准确文件名 LocalizeExcel.json，并放在数据源目录根目录。")
-            validate_localize_excel(value)
+        groups[kind].append((relative_path, value, content))
 
-        is_scenario = relative_path.split("/", 1)[0].casefold() == SCENARIO_DIRECTORY.casefold() and "/" in relative_path
-        groups["scenario" if is_scenario else "main"].append((relative_path, value, content))
-
-    if not any(relative_path == "LocalizeExcel.json" for relative_path, _, _ in groups["main"]):
-        raise FileNotFoundError("数据源目录根目录缺少 LocalizeExcel.json。")
-    if not groups["main"]:
+    if "main" in targets and not groups["main"]:
         raise ValueError("普通 JSON 数据库不能为空。")
-    if not groups["scenario"]:
+    if "scenario" in targets and not groups["scenario"]:
         raise ValueError("ScenarioScript 数据库不能为空，请检查数据源目录。")
 
-    main_stats = build_database(groups["main"], main_output, main_schema_file, False)
-    scenario_stats = build_database(groups["scenario"], scenario_output, scenario_schema_file, True)
-    stats = {"main": main_stats, "scenario": scenario_stats}
+    stats = {}
+    if "main" in targets:
+        stats["main"] = build_database(groups["main"], main_output, main_schema_file, False)
+        print(f"普通 JSON 文件数：{stats['main']['fileCount']}")
+        print(f"普通 JSON 数据包：{stats['main']['packBytes'] / 1024 / 1024:.2f} MiB")
+        print(f"普通 JSON 结构配置：{main_schema_file}")
+    if "scenario" in targets:
+        stats["scenario"] = build_database(groups["scenario"], scenario_output, scenario_schema_file, True)
+        print(f"ScenarioScript 文件数：{stats['scenario']['fileCount']}")
+        print(f"ScenarioScript 数据包：{stats['scenario']['packBytes'] / 1024 / 1024:.2f} MiB")
+        print(f"ScenarioScript 结构配置：{scenario_schema_file}")
+
     stats_file.parent.mkdir(parents=True, exist_ok=True)
     stats_file.write_text(json.dumps(stats, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
-
-    total_raw = main_stats["rawBytes"] + scenario_stats["rawBytes"]
-    total_packed = main_stats["packedBytes"] + scenario_stats["packedBytes"]
+    total_raw = sum(item["rawBytes"] for item in stats.values())
+    total_packed = sum(item["packedBytes"] for item in stats.values())
     ratio = total_packed / total_raw * 100 if total_raw else 0
-    print(f"普通 JSON 文件数：{main_stats['fileCount']}")
-    print(f"ScenarioScript 文件数：{scenario_stats['fileCount']}")
-    print(f"原始 JSON：{total_raw / 1024 / 1024:.2f} MiB")
-    print(f"MemoryPack 文件数据：{total_packed / 1024 / 1024:.2f} MiB")
-    print(f"MemoryPack 相对 JSON 体积：{ratio:.2f}%")
-    print(f"普通 JSON 数据包：{main_output.stat().st_size / 1024 / 1024:.2f} MiB")
-    print(f"ScenarioScript 数据包：{scenario_output.stat().st_size / 1024 / 1024:.2f} MiB")
-    print(f"普通 JSON 结构配置：{main_schema_file}")
-    print(f"ScenarioScript 结构配置：{scenario_schema_file}")
+    print(f"本次处理原始 JSON：{total_raw / 1024 / 1024:.2f} MiB")
+    print(f"本次处理 MemoryPack 文件数据：{total_packed / 1024 / 1024:.2f} MiB")
+    print(f"本次处理 MemoryPack 相对 JSON 体积：{ratio:.2f}%")
 
 
 if __name__ == "__main__":

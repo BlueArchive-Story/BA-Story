@@ -87,8 +87,8 @@ export default defineConfig({
     dedupe: ['react', 'react-dom'],
     alias: {
       '@private-auth/client': hasPrivateAuth ? privateAdapter : resolve(root, './integrations/yostar/disabled-client.ts'),
-      '@': resolve(root, './player-lib'),
-      '@assets': resolve(root, './lobby/player-scss')
+      '@': resolve(root, './modules/story-player'),
+      '@assets': resolve(root, './modules/story-player/player-scss')
     }
   },
   server: {
