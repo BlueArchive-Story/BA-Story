@@ -16,7 +16,6 @@ export function MainStoryChapterDetailPanel({ chapter, chapters = [], episodes =
         onChapterChange?.(chapters[nextIndex]);
     };
     const handleEpisodeEnter = (episode) => {
-        onClickSound?.();
         setSelectedEpisodeId(episode.id);
         onEpisodeEnter?.(episode, chapter);
     };
@@ -35,7 +34,7 @@ export function MainStoryChapterDetailPanel({ chapter, chapters = [], episodes =
             {chapters.length > 1 && currentIndex < chapters.length - 1 && <button className="story-list-next-button main-story-chapter-detail-arrow" type="button" onClick={() => moveChapter(1)} aria-label="Next chapter"><img className="story-page-arrow-icon is-next" src="./assets/Common_Btn_Arrow.png" alt="" draggable="false" /></button>}
             <section className="story-detail-layout main-story-chapter-detail-layout" aria-label="Story episodes">
                 <div className="main-story-chapter-detail-spacer" aria-hidden="true" />
-                <StoryEpisodesPanel episodes={episodes} heading={t.selectStory} note={t.episodeComplete} enterLabel={t.enterEpisode} emptyLabel={t.noEpisodes} selectedEpisodeId={selectedEpisodeId} onEpisodeSelect={handleEpisodeEnter} />
+                <StoryEpisodesPanel episodes={episodes} heading={t.selectStory} note={t.episodeComplete} enterLabel={t.enterEpisode} emptyLabel={t.noEpisodes} selectedEpisodeId={selectedEpisodeId} onEpisodeSelect={handleEpisodeEnter} onClickSound={onClickSound} />
             </section>
         </section>
     );

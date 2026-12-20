@@ -6,7 +6,7 @@ import { StudentSpinePreview } from "./StudentSpinePreview";
 import { StoryEpisodeList } from "./StoryEpisodeList.jsx";
 import "../styles/affinity-student-story.css";
 
-export function AffinityStudentStoryPanel({ student, language = "cn", t, onEpisodeSelect }) {
+export function AffinityStudentStoryPanel({ student, language = "cn", t, onEpisodeSelect, onClickSound }) {
     if (!student) return null;
     const displayName = getCostumeDisplayName(student, language);
     const spineResourceName = student.ScenarioCharacter || student.SpineResourceName || "";
@@ -36,7 +36,7 @@ export function AffinityStudentStoryPanel({ student, language = "cn", t, onEpiso
         </section>
         <section className="affinity-student-episodes story-detail-episodes story-detail-episodes-event" aria-label={t.affinityStudentEpisodesTitle}>
             <h2 className="story-detail-episodes-heading affinity-student-episodes-heading">{t.affinityStudentEpisodesTitle}</h2>
-            <StoryEpisodeList episodes={episodes} enterLabel={t.enterEpisode} emptyLabel={t.noEpisodes || t.affinityNoCharacters} eventEpisodeEntry onEpisodeSelect={(episode) => onEpisodeSelect?.(story, episode)} />
+            <StoryEpisodeList episodes={episodes} enterLabel={t.enterEpisode} emptyLabel={t.noEpisodes || t.affinityNoCharacters} eventEpisodeEntry onEpisodeSelect={(episode) => onEpisodeSelect?.(story, episode)} onClickSound={onClickSound} />
         </section>
     </section>;
 }

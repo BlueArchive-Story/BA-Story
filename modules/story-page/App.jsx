@@ -425,15 +425,19 @@ export function App({ active = true } = {}) {
   // 全局点击特效（蔚蓝档案光环粒子：横屏显示；竖屏模式或出现横屏提示遮罩时不触发、不显示）
   useClickEffect(showRotatePrompt || (isMobile && portrait));
 
-  const stopMenuAudio = () => {
+  const stopMenuBgmOnly = () => {
     menuBgmBlockedRef.current = true;
     if (menuBgmTransitionTimerRef.current) window.clearTimeout(menuBgmTransitionTimerRef.current);
     menuBgmTransitionTimerRef.current = null;
     menuBgmTransitionTokenRef.current += 1;
     audioRef.current?.stop?.();
     finalVolumeAudioRef.current?.stop?.();
+  };
+
+  const stopMenuAudio = () => {
+    stopMenuBgmOnly();
     buttonTouchAudioRef.current?.stop?.();
-    // 关闭剧情前停止 Howler 音频；不再操作 document 内的原生 audio/video 元素。
+    // 手动切换场景前停止残留的剧情音频；剧情播放状态 effect 只停止菜单 BGM，避免杀掉按钮点击音效。
     Howler.stop();
     applyLobbyAudioSettings();
   };
@@ -665,7 +669,7 @@ export function App({ active = true } = {}) {
   useEffect(() => {
     if (!resourcesReady) return;
     if (playingStorySelection) {
-      stopMenuAudio();
+      stopMenuBgmOnly();
       return;
     }
     menuBgmBlockedRef.current = false;
@@ -1013,7 +1017,7 @@ export function App({ active = true } = {}) {
           });
         }}
       />
-      {storyInfoSelection && <StoryInfoModal story={storyInfoSelection.story} episode={storyInfoSelection.episode} language={language} userName={effectiveUserName} onClose={() => setStoryInfoSelection(null)} onEnter={(story, episode) => { stopMenuAudio(); playButtonTouchSound(); setStoryInfoSelection(null); void loadAndPlayEpisode(story, episode); }} />}
+      {storyInfoSelection && <StoryInfoModal story={storyInfoSelection.story} episode={storyInfoSelection.episode} language={language} onClickSound={playButtonTouchSound} userName={effectiveUserName} onClose={() => setStoryInfoSelection(null)} onEnter={(story, episode) => { stopMenuAudio(); playButtonTouchSound(); setStoryInfoSelection(null); void loadAndPlayEpisode(story, episode); }} />}
     </div>}
     {!mainStoryOpen && <Header t={(archiveOpen || affinityStoryOpen || workStoryOpen || eventStoryOpen) ? { ...t, pageTitle: t.archiveTitle } : groupStoryOpen ? { ...t, pageTitle: miniStoryMode ? t.affinity : (clubDetailOpen ? t.clubDetailTitle : t.clubTitle) } : t} language={language} voiceLanguage={voiceLanguage} onHome={returnToScenarioMenu}/>}
       <section key={sceneEntryKey} className={`story-layout ${mainStoryOpen || archiveOpen || affinityStoryOpen || workStoryOpen || eventStoryOpen ? "story-layout-hidden" : ""}`} aria-label={t.pageTitle}>
@@ -1082,7 +1086,7 @@ export function App({ active = true } = {}) {
           {storyPageIndex > 0 && <button className={`story-list-prev-page-button affinity-story-prev-button ${flipPhase ? "is-flipping" : ""}`} type="button" onClick={() => flipStoryPage("previous")} aria-label={t.previousPage} disabled={Boolean(flipPhase)}><img className="story-page-arrow-icon" src="./assets/Common_Btn_Arrow.png" alt="" draggable="false" /></button>}
           {storyPageIndex < affinityPageCount - 1 && <button className={`story-list-next-button affinity-story-next-button ${flipPhase ? "is-flipping" : ""}`} type="button" onClick={() => flipStoryPage("next")} aria-label={t.nextPage} disabled={Boolean(flipPhase)}><img className="story-page-arrow-icon is-next" src="./assets/Common_Btn_Arrow.png" alt="" draggable="false" /></button>}
         </div>
-        {selectedAffinityStudent && <AffinityStudentStoryPanel student={selectedAffinityStudent} language={language} t={t} onEpisodeSelect={(story, episode) => { stopMenuAudio(); playButtonTouchSound(); void loadAndPlayEpisode(story, episode); }} />}
+        {selectedAffinityStudent && <AffinityStudentStoryPanel student={selectedAffinityStudent} language={language} t={t} onClickSound={playButtonTouchSound} onEpisodeSelect={(story, episode) => { stopMenuAudio(); void loadAndPlayEpisode(story, episode); }} />}
       </>}
       {(workStoryOpen || eventStoryOpen) && !workDetailOpen && <>
         <button className="story-list-back-button archive-back-button" type="button" onClick={returnToScenarioMenu} aria-label={t.back}><ArrowLeft size={34} strokeWidth={2.3} /></button>
@@ -1092,8 +1096,8 @@ export function App({ active = true } = {}) {
       </>}
       {(workStoryOpen || eventStoryOpen) && workDetailOpen && <>
         <button className="story-list-back-button archive-back-button" type="button" onClick={closeWorkDetail} aria-label={t.back}><ArrowLeft size={34} strokeWidth={2.3} /></button>
-        <StoryDetailPanel story={selectedWorkStory} pageIndex={storyPageIndex} language={language} onBack={closeWorkDetail} storyType={eventStoryOpen ? "event" : "work"} userName={effectiveUserName} onEpisodeSelect={(story, episode) => { stopMenuAudio(); playButtonTouchSound(); void loadAndPlayEpisode(story, episode); }} />
-        {storyInfoSelection && <StoryInfoModal story={storyInfoSelection.story} episode={storyInfoSelection.episode} language={language} userName={effectiveUserName} onClose={() => setStoryInfoSelection(null)} onEnter={(story, episode) => { stopMenuAudio(); playButtonTouchSound(); setStoryInfoSelection(null); void loadAndPlayEpisode(story, episode); }} />}
+        <StoryDetailPanel story={selectedWorkStory} pageIndex={storyPageIndex} language={language} onClickSound={playButtonTouchSound} onBack={closeWorkDetail} storyType={eventStoryOpen ? "event" : "work"} userName={effectiveUserName} onEpisodeSelect={(story, episode) => { stopMenuAudio(); void loadAndPlayEpisode(story, episode); }} />
+        {storyInfoSelection && <StoryInfoModal story={storyInfoSelection.story} episode={storyInfoSelection.episode} language={language} onClickSound={playButtonTouchSound} userName={effectiveUserName} onClose={() => setStoryInfoSelection(null)} onEnter={(story, episode) => { stopMenuAudio(); playButtonTouchSound(); setStoryInfoSelection(null); void loadAndPlayEpisode(story, episode); }} />}
       </>}
       {groupStoryOpen && !clubDetailOpen && (<>
         <button className="story-list-back-button" type="button" onClick={returnToScenarioMenu} aria-label={t.back}><ArrowLeft size={34} strokeWidth={2.3} /></button>
@@ -1103,8 +1107,8 @@ export function App({ active = true } = {}) {
       </>)}
       {groupStoryOpen && clubDetailOpen && <>
         <button className="story-list-back-button" type="button" onClick={closeStoryDetail} aria-label={t.back}><ArrowLeft size={34} strokeWidth={2.3} /></button>
-        <StoryDetailPanel story={selectedStory} pageIndex={storyPageIndex} language={language} onBack={closeStoryDetail} storyType={miniStoryMode ? "mini" : "club"} userName={effectiveUserName} onEpisodeSelect={(story, episode) => setStoryInfoSelection({ story, episode })} />
-        {storyInfoSelection && <StoryInfoModal story={storyInfoSelection.story} episode={storyInfoSelection.episode} language={language} userName={effectiveUserName} onClose={() => setStoryInfoSelection(null)} onEnter={(story, episode) => { stopMenuAudio(); playButtonTouchSound(); setStoryInfoSelection(null); void loadAndPlayEpisode(story, episode); }} />}
+        <StoryDetailPanel story={selectedStory} pageIndex={storyPageIndex} language={language} onClickSound={playButtonTouchSound} onBack={closeStoryDetail} storyType={miniStoryMode ? "mini" : "club"} userName={effectiveUserName} onEpisodeSelect={(story, episode) => setStoryInfoSelection({ story, episode })} />
+        {storyInfoSelection && <StoryInfoModal story={storyInfoSelection.story} episode={storyInfoSelection.episode} language={language} onClickSound={playButtonTouchSound} userName={effectiveUserName} onClose={() => setStoryInfoSelection(null)} onEnter={(story, episode) => { stopMenuAudio(); playButtonTouchSound(); setStoryInfoSelection(null); void loadAndPlayEpisode(story, episode); }} />}
       </>}
       {playingStorySelection && loadedStoryData && <StoryPlayer
         className="ba-story-player-page"

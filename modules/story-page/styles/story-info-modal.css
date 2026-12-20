@@ -6,7 +6,8 @@
   align-items: center;
   justify-content: center;
   padding: 16px;
-  background: rgba(63, 63, 63, 0.4);
+  background: transparent;
+  isolation: isolate;
   font-size: min(1.3020833333vw, 2.7777777778vh, 20px);
   /* 参考截图 1536×715：u=min(W/76.8,H/36,20px)。卡片=4.25u；提示框=19.2u×至少6.1u；箭头=0.9u。 */
   /* 手动微调：图标 left、top、width、height 为卡片百分比；卡片 offset 为 em。 */
@@ -24,8 +25,18 @@
   animation: story-info-backdrop-in 0.18s ease-out both;
 }
 
+
+.story-info-backdrop-dim {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  background: rgba(63, 63, 63, 0.4);
+  pointer-events: auto;
+}
+
 .story-info-modal {
   position: relative;
+  z-index: 2;
   width: min(45.3125vw, 96.6666666667vh, 696px);
   height: auto;
   max-width: calc(100vw - 32px);
@@ -223,7 +234,7 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-/* 原奖励卡片节点通过 React Portal 移至遮罩上层；下方占位只维持列表排版，不参与遮罩镂空。 */
+/* 原奖励卡片节点通过 React Portal 移至全屏遮罩上层；剧情封面不提升层级，必须被遮罩正常覆盖。 */
 .story-info-reward-card-placeholder {
   display: block;
   flex: 0 0 var(--story-reward-card-width);

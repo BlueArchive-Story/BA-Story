@@ -11,7 +11,7 @@ const popupTopDecoration = `${import.meta.env.BASE_URL}assets/Popup_Img_Deco_2.p
 const popupBottomDecoration = `${import.meta.env.BASE_URL}assets/Popup_Img_Deco_1.png`;
 const closeIcon = `${import.meta.env.BASE_URL}assets/close.svg`;
 
-export function StoryInfoModal({ story, episode, language = "cn", onClose, onEnter, userName = "sensei" }) {
+export function StoryInfoModal({ story, episode, language = "cn", onClose, onEnter, onClickSound, userName = "sensei" }) {
   const t = TEXT[language] || TEXT.cn;
   const rewards = useMemo(() => getStoryScenarioRewards(episode, language), [episode, language]);
   const [selectedRewardKey, setSelectedRewardKey] = useState("");
@@ -133,6 +133,7 @@ export function StoryInfoModal({ story, episode, language = "cn", onClose, onEnt
     event.stopPropagation();
     // 描述已打开时，任何奖励卡片点击都无效；只能点击全屏遮罩关闭。
     if (selectedRewardKey) return;
+    onClickSound?.();
     const anchor = event.currentTarget.getBoundingClientRect();
     rewardAnchorRef.current = null;
     setTooltipPosition(null);
@@ -152,8 +153,9 @@ export function StoryInfoModal({ story, episode, language = "cn", onClose, onEnt
   };
   return <>
   <div className="story-info-backdrop" onMouseDown={(event) => {
-    if (event.target === event.currentTarget && !selectedRewardKey) onClose?.();
+    if (!selectedRewardKey && !event.target.closest?.(".story-info-modal")) onClose?.();
   }}>
+    <div className="story-info-backdrop-dim" aria-hidden="true" />
     <section className="ba-dialog-container story-info-modal" role="dialog" aria-modal="true" aria-labelledby="story-info-title">
       <header className="ba-dialog-header">
         <img className="ba-dialog-deco-top-left" src={popupTopDecoration} alt="" aria-hidden="true" draggable="false" />
