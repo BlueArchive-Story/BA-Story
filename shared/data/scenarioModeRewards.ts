@@ -17,6 +17,12 @@ type LocalizeEtcRow = ResourceRow & {
   NameJp?: string;
   NameKr?: string;
   NameTh?: string;
+  DescriptionCn?: string;
+  DescriptionTw?: string;
+  DescriptionEn?: string;
+  DescriptionJp?: string;
+  DescriptionKr?: string;
+  DescriptionTh?: string;
 };
 
 type RewardResource = {
@@ -33,6 +39,7 @@ type RewardResource = {
 export type StoryScenarioReward = RewardResource & {
   amount: number;
   name: string;
+  description: string;
 };
 
 // Data DB stores Excel tables at the database root (for example, ItemExcel.json),
@@ -189,23 +196,15 @@ function getRewardResource(type: string, id: number): RewardResource {
   return fallbackResource(type, id);
 }
 
-function getLocalizedResourceName(localizeEtcId: number, language: string): string {
+function getLocalizedResourceText(localizeEtcId: number, language: string, kind: "Name" | "Description"): string {
   if (!localizeEtcId) return "";
   const row = getTableIndex("localization", ["Key", "ID", "Id"]).get(localizeEtcId) as LocalizeEtcRow | undefined;
   if (!row) return "";
-
-  const fieldByLanguage: Record<string, keyof LocalizeEtcRow> = {
-    cn: "NameCn",
-    tw: "NameTw",
-    en: "NameEn",
-    jp: "NameJp",
-    kr: "NameKr",
-    th: "NameTh",
-  };
-  const preferredField = fieldByLanguage[language] || "NameJp";
-  const fields: Array<keyof LocalizeEtcRow> = [preferredField, "NameCn", "NameTw", "NameEn", "NameJp", "NameKr", "NameTh"];
-  for (const field of fields) {
-    const value = row[field];
+  const suffixByLanguage: Record<string, string> = { cn: "Cn", tw: "Tw", en: "En", jp: "Jp", kr: "Kr", th: "Th" };
+  const preferredSuffix = suffixByLanguage[language] || "Jp";
+  const suffixes = [...new Set([preferredSuffix, "Cn", "Tw", "En", "Jp", "Kr", "Th"])] as string[];
+  for (const suffix of suffixes) {
+    const value = row[`${kind}${suffix}` as keyof LocalizeEtcRow];
     if (typeof value === "string" && value.trim()) return value.trim();
   }
   return "";
@@ -245,6 +244,7 @@ function logRewardResolution(details: {
     id: reward.id,
     amount: reward.amount,
     name: reward.name,
+    description: reward.description,
     rarity: reward.rarity,
     localizeEtcId: reward.localizeEtcId,
     iconPath: reward.iconPath,
@@ -302,11 +302,11 @@ export function getStoryScenarioRewards(
     }
 
     const resource = getRewardResource(type, id);
-    const name = getLocalizedResourceName(resource.localizeEtcId, language)
+    const name = getLocalizedResourceText(resource.localizeEtcId, language, "Name")
       || resource.devName
       || `${type} #${id}`;
-
-    const reward = { ...resource, amount, name };
+    const description = getLocalizedResourceText(resource.localizeEtcId, language, "Description");
+    const reward = { ...resource, amount, name, description };
     aggregated.set(resourceKey, reward);
     if (!resource.iconPath && !resource.backgroundPath && !resource.portraitPath) {
       console.warn("[剧情奖励][资源未匹配] 找不到奖励资源元数据或图标字段：", {

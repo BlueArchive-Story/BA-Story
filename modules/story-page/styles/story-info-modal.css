@@ -8,6 +8,19 @@
   padding: 16px;
   background: rgba(63, 63, 63, 0.4);
   font-size: min(1.3020833333vw, 2.7777777778vh, 20px);
+  /* 参考截图 1536×715：u=min(W/76.8,H/36,20px)。卡片=4.25u；提示框=19.2u×至少6.1u；箭头=0.9u。 */
+  /* 手动微调：图标 left、top、width、height 为卡片百分比；卡片 offset 为 em。 */
+  --story-reward-card-width: 4.25em;
+  --story-reward-card-gap: 0.45em;
+  --story-reward-card-offset-x: 0em;
+  --story-reward-card-offset-y: 0em;
+  --story-reward-icon-left: 0%;
+  --story-reward-icon-top: 5%;
+  --story-reward-icon-width: 100%;
+  --story-reward-icon-height: 100%;
+  --story-reward-tooltip-width: 19.2em;
+  --story-reward-tooltip-min-height: 6.1em;
+  --story-reward-tooltip-arrow-height: 0.9em;
   animation: story-info-backdrop-in 0.18s ease-out both;
 }
 
@@ -98,8 +111,10 @@
   flex-wrap: wrap;
   align-content: flex-start;
   align-items: flex-start;
-  gap: 0.45em;
+  position: relative;
+  gap: var(--story-reward-card-gap);
   min-height: 0;
+  overflow: visible;
   box-sizing: border-box;
   padding: 1em 0.35em 0;
 }
@@ -107,12 +122,42 @@
 .story-info-reward-card {
   position: relative;
   isolation: isolate;
-  flex: 0 0 4.25em;
-  width: 4.25em;
+  display: block;
+  flex: 0 0 var(--story-reward-card-width);
+  width: var(--story-reward-card-width);
   aspect-ratio: 256 / 210;
-  overflow: hidden;
-  background: #eaf5fb;
+  transform: translate(var(--story-reward-card-offset-x), var(--story-reward-card-offset-y));
+  overflow: visible;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
   user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.story-info-reward-card.is-selected {
+  z-index: 30;
+}
+
+.story-info-reward-card:focus-visible {
+  outline: 2px solid #16cce3;
+  outline-offset: 3px;
+}
+
+.story-info-reward-card-visual {
+  position: absolute;
+  inset: 0;
+  display: block;
+  overflow: hidden;
+  /* 保留 Card_Item_Bg_*.png 与 Card_Bg.png 的原始 Alpha：透明像素应透出下层剧情卡片背景，
+     选中物品被提升到全屏遮罩上方时，透明像素则透出遮罩；禁止在此处添加不透明底色。 */
+  background: transparent;
+  pointer-events: none;
 }
 
 .story-info-reward-rarity-background,
@@ -137,10 +182,10 @@
 .story-info-reward-icon {
   position: absolute;
   z-index: 2;
-  top: 7%;
-  left: 7%;
-  width: 72%;
-  height: 76%;
+  top: var(--story-reward-icon-top);
+  left: var(--story-reward-icon-left);
+  width: var(--story-reward-icon-width);
+  height: var(--story-reward-icon-height);
   object-fit: contain;
   pointer-events: none;
 }
@@ -157,6 +202,138 @@
   line-height: 1;
   text-shadow: 0 1px 1px rgba(255, 255, 255, 0.9);
   pointer-events: none;
+}
+
+/* 物品描述模式：全屏单层遮罩覆盖大厅、剧情播放器 UI、设置/记录/跳过控件及剧情信息。 */
+.story-reward-dim-overlay {
+  position: fixed;
+  z-index: 2147483644;
+  inset: 0;
+  display: block;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: rgba(63, 63, 63, 0.4);
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* 原奖励卡片节点通过 React Portal 移至遮罩上层；下方占位只维持列表排版，不参与遮罩镂空。 */
+.story-info-reward-card-placeholder {
+  display: block;
+  flex: 0 0 var(--story-reward-card-width);
+  width: var(--story-reward-card-width);
+  aspect-ratio: 256 / 210;
+  margin: 0;
+  padding: 0;
+  visibility: hidden;
+  transform: translate(var(--story-reward-card-offset-x), var(--story-reward-card-offset-y));
+  pointer-events: none;
+}
+
+.story-info-reward-card-portal {
+  position: fixed !important;
+  z-index: 2147483645 !important;
+  display: block !important;
+  flex: none !important;
+  aspect-ratio: auto !important;
+  margin: 0 !important;
+  transform: none !important;
+  font-size: min(1.3020833333vw, 2.7777777778vh, 20px) !important;
+  --story-reward-icon-left: 0%;
+  --story-reward-icon-top: 5%;
+  --story-reward-icon-width: 100%;
+  --story-reward-icon-height: 100%;
+  pointer-events: auto !important;
+  cursor: default !important;
+}
+
+.story-info-reward-tooltip {
+  position: fixed;
+  z-index: 2147483646;
+  --story-reward-tooltip-width: 19.2em;
+  --story-reward-tooltip-min-height: 6.1em;
+  --story-reward-tooltip-arrow-height: 0.9em;
+  box-sizing: border-box;
+  width: min(var(--story-reward-tooltip-width), calc(100vw - 24px));
+  min-height: var(--story-reward-tooltip-min-height);
+  padding: 0.13em;
+  border: 0.03em solid #09c9e2;
+  border-radius: 0.35em;
+  background: #20d7e9;
+  color: #687583;
+  font-size: min(1.3020833333vw, 2.7777777778vh, 20px);
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.32));
+  box-sizing: border-box;
+  pointer-events: auto;
+}
+
+.story-info-reward-tooltip::after {
+  position: absolute;
+  top: calc(100% - 1px);
+  left: var(--story-reward-tooltip-arrow-left, 50%);
+  width: 0;
+  height: 0;
+  border-top: var(--story-reward-tooltip-arrow-height) solid #20d7e9;
+  border-right: 0.62em solid transparent;
+  border-left: 0.62em solid transparent;
+  content: "";
+  transform: translateX(-50%);
+  filter: drop-shadow(0 1px 0 rgba(4, 163, 188, 0.7));
+}
+
+.story-info-reward-tooltip.is-below::after {
+  top: auto;
+  bottom: calc(100% - 1px);
+  border-top: 0;
+  border-right: 0.62em solid transparent;
+  border-bottom: var(--story-reward-tooltip-arrow-height) solid #20d7e9;
+  border-left: 0.62em solid transparent;
+}
+
+.story-info-reward-tooltip-inner {
+  box-sizing: border-box;
+  min-height: calc(var(--story-reward-tooltip-min-height) - 0.32em);
+  padding: 0.48em 0.72em 0.56em;
+  border-radius: 0.21em;
+  background: #fff;
+}
+
+.story-info-reward-tooltip-title {
+  display: flex;
+  align-items: center;
+  min-height: 1.35em;
+  gap: 0.6em;
+  padding: 0 0 0.35em;
+  border-bottom: 1px dashed #cbd1d7;
+  color: #183048;
+  font-size: 1.06em;
+  font-weight: 800;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.story-info-reward-tooltip-title > span {
+  flex: 0 0 0.18em;
+  align-self: stretch;
+  min-height: 1.15em;
+  border-radius: 1em;
+  background: #9ad8e5;
+}
+
+.story-info-reward-tooltip-description {
+  margin-top: 0.38em;
+  color: #788088;
+  font-size: 0.94em;
+  font-weight: 500;
+  line-height: 1.28;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
 }
 
 .story-info-enter {

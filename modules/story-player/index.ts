@@ -1475,6 +1475,19 @@ function getRetryAssetUrl(source: string, attempt: number): string {
   return url.href;
 }
 
+function isValidLoadedPng(result: unknown): boolean {
+  if (!result || typeof result !== "object") return false;
+  const texture = result as { valid?: boolean; width?: number; height?: number; orig?: { width?: number; height?: number }; baseTexture?: { valid?: boolean; width?: number; height?: number } };
+  const width = Number(texture.width ?? texture.orig?.width ?? texture.baseTexture?.width ?? 0);
+  const height = Number(texture.height ?? texture.orig?.height ?? texture.baseTexture?.height ?? 0);
+  return texture.valid !== false && texture.baseTexture?.valid !== false && Number.isFinite(width) && Number.isFinite(height) && width > 0 && height > 0;
+}
+
+async function clearFailedPixiAssetCache(alias: string, requestUrl: string): Promise<void> {
+  // Pixi Assets 会按 alias/URL 复用已加载资源；加载失败后清除两种键，确保下一次尝试真正发起请求。
+  await Promise.allSettled([Assets.unload(alias), Assets.unload(requestUrl)]);
+}
+
 async function loadPixiAssetWithRetry(alias: string, source: string): Promise<unknown> {
   const maxAttempts = 4;
   let lastError: unknown = new Error("未知资源错误");
@@ -1484,10 +1497,12 @@ async function loadPixiAssetWithRetry(alias: string, source: string): Promise<un
     reportResourceLoadState({ key: source, name, url: source, status: "loading", attempt, maxAttempts, error: attempt > 1 ? (lastError as Error).message : undefined });
     try {
       const result = await Assets.load({ src: requestUrl, alias });
+      if (/\.png(?:[?#]|$)/i.test(source) && !isValidLoadedPng(result)) throw new Error("PNG 纹理无效或尺寸为 0，拒绝将空纹理标记为加载成功。");
       reportResourceLoadState({ key: source, name, url: source, status: "success", attempt, maxAttempts, error: undefined });
       eventBus.emit("oneResourceLoaded", { type: "success", resourceName: name });
       return result;
     } catch (error) {
+      await clearFailedPixiAssetCache(alias, requestUrl);
       const value = error as { name?: string; message?: string; stack?: string };
       const detail = [`资源 URL: ${requestUrl}`, `错误类型: ${value?.name || "Error"}`, `错误信息: ${value?.message || String(error)}`, value?.stack || ""].filter(Boolean).join("\n");
       lastError = new Error(detail);

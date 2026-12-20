@@ -7,70 +7,72 @@ import { Howl } from "howler";
 // 资源配置与路径
 // ============================================================
 export let dataUrl = "/api/resources";
-const RESOURCE_CACHE_NAME = "ba-story-cache-v14-resources";
-const RESOURCE_FAILURE_COOLDOWN_MS = 30000;
+const RESOURCE_CACHE_NAME = "ba-story-cache-v18-resources";
 const resourceFetchPromises = new Map<string, Promise<Response>>();
-const resourceFailureUntil = new Map<string, number>();
 
 /** Normalize cache-busting parameters so the same static Excel file has one persistent cache entry. */
 export function getStableResourceCacheUrl(input: string | URL): string {
   const url = new URL(String(input), typeof location !== "undefined" ? location.href : "https://localhost/");
   url.hash = "";
   url.searchParams.delete("__ba_retry");
-  if (url.hostname === "res.bluearchive.help" && url.pathname.startsWith("/image/ba-all-data/data/")) url.searchParams.delete("t");
+  if (((url.hostname === "res.bluearchive.help" && url.pathname.startsWith("/image/ba-all-data/data/")) || url.pathname.startsWith("/api/resources/data/"))) url.searchParams.delete("t");
   return url.href;
 }
 
-/** PNG/JSON 使用持久 Cache-First；命中有效缓存时不发起任何网络请求。 */
+function hasValidPngHeader(bytes: Uint8Array): boolean {
+  if (bytes.byteLength < 24) return false;
+  const signature = [137, 80, 78, 71, 13, 10, 26, 10];
+  for (let index = 0; index < signature.length; index++) if (bytes[index] !== signature[index]) return false;
+  if (bytes[12] !== 73 || bytes[13] !== 72 || bytes[14] !== 68 || bytes[15] !== 82) return false;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  return view.getUint32(16, false) > 0 && view.getUint32(20, false) > 0;
+}
+
+/** 只将同源、可读取且内容有效的 PNG/JSON 放入持久缓存；404/opaque/错误图片永不缓存。 */
+async function isValidResourceResponse(response: Response, url: string): Promise<boolean> {
+  if (!response || response.type === "opaque" || response.type === "error" || !response.ok || response.status === 206) return false;
+  try {
+    if (/\.png$/i.test(new URL(url).pathname)) return hasValidPngHeader(new Uint8Array(await response.clone().arrayBuffer()));
+    if (/\.json$/i.test(new URL(url).pathname)) {
+      const text = await response.clone().text();
+      if (!text.trim()) return false;
+      JSON.parse(text);
+      return true;
+    }
+  } catch { return false; }
+  return false;
+}
+
+/** PNG/JSON 使用 Cache-First；缓存项必须是有效内容，否则删除并强制重新请求。 */
 export async function fetchCachedResponse(input: string | URL | Request, init: RequestInit = {}): Promise<Response> {
   const request = input instanceof Request ? new Request(input, init) : new Request(String(input), init);
   if (request.method !== "GET") return fetch(request);
-  if (!/\.(png|json)$/i.test(new URL(request.url).pathname)) return fetch(request);
-  if (typeof caches === "undefined") return fetch(request);
+  const requestUrl = new URL(request.url);
+  if (!/\.(png|json)$/i.test(requestUrl.pathname) || typeof location === "undefined" || requestUrl.origin !== location.origin || typeof caches === "undefined") return fetch(request);
   const cacheKey = new Request(getStableResourceCacheUrl(request.url), { method: "GET" });
   let cache: Cache;
   try { cache = await caches.open(RESOURCE_CACHE_NAME); }
-  catch { return fetch(request); }
-  try {
-    let cached = await cache.match(cacheKey);
-    const key = cacheKey.url;
-    if (cached) {
-      const failedUntil = Number(cached.headers.get("X-BA-Cache-Failed-Until") || 0);
-      if (!failedUntil || failedUntil > Date.now()) return cached;
-      await cache.delete(cacheKey).catch(() => {});
-      cached = undefined;
-    }
-    const cooldownUntil = resourceFailureUntil.get(key) || 0;
-    if (cooldownUntil > Date.now()) throw new Error(`RESOURCE_REQUEST_COOLDOWN:${new URL(key).pathname}`);
-    if (cooldownUntil) resourceFailureUntil.delete(key);
-    let pending = resourceFetchPromises.get(key);
-    if (!pending) {
-      pending = (async () => {
-        const response = await fetch(request, { ...init, cache: "no-store" });
-        if ((response.ok || response.type === "opaque") && response.status !== 206) {
-          resourceFailureUntil.delete(key);
-          try { await cache.put(cacheKey, response.clone()); } catch {}
-        } else {
-          const failedUntil = Date.now() + RESOURCE_FAILURE_COOLDOWN_MS;
-          resourceFailureUntil.set(key, failedUntil);
-          try { await cache.put(cacheKey, new Response("资源暂时不可用，请稍后重试。", { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8", "X-BA-Cache-Failed-Until": String(failedUntil) } })); } catch {}
-        }
-        return response;
-      })();
-      resourceFetchPromises.set(key, pending);
-    }
-    try { return (await pending).clone(); }
-    finally { if (resourceFetchPromises.get(key) === pending) resourceFetchPromises.delete(key); }
-  } catch (error) {
-    if (!String((error as Error)?.message || error).startsWith("RESOURCE_REQUEST_COOLDOWN")) {
-      const failedUntil = Date.now() + RESOURCE_FAILURE_COOLDOWN_MS;
-      resourceFailureUntil.set(cacheKey.url, failedUntil);
-      try { await cache.put(cacheKey, new Response("资源暂时不可用，请稍后重试。", { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8", "X-BA-Cache-Failed-Until": String(failedUntil) } })); } catch {}
-    }
-    const cachedFallback = await cache.match(cacheKey).catch(() => undefined);
-    if (cachedFallback) return cachedFallback;
-    throw error;
+  catch { return fetch(request, { cache: "no-store" }); }
+  const cached = await cache.match(cacheKey).catch(() => undefined);
+  if (cached && await isValidResourceResponse(cached, cacheKey.url)) return cached;
+  if (cached) {
+    console.warn("[资源缓存][命中无效缓存，删除并重新请求]", cacheKey.url);
+    await cache.delete(cacheKey).catch(() => {});
   }
+  let pending = resourceFetchPromises.get(cacheKey.url);
+  if (!pending) {
+    pending = (async () => {
+      const response = await fetch(request, { ...init, cache: "no-store" });
+      if (await isValidResourceResponse(response, cacheKey.url)) {
+        try { await cache.put(cacheKey, response.clone()); }
+        catch (error) { console.warn("[资源缓存][写入失败]", cacheKey.url, error); }
+      } else console.warn("[资源缓存][请求失败或内容无效，不缓存]", { url: request.url, status: response.status, type: response.type });
+      return response;
+    })();
+    resourceFetchPromises.set(cacheKey.url, pending);
+  }
+  try { return (await pending).clone(); }
+  finally { if (resourceFetchPromises.get(cacheKey.url) === pending) resourceFetchPromises.delete(cacheKey.url); }
 }
 
 export type ResourceLoadReport = {
