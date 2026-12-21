@@ -7,8 +7,8 @@ if (workerReady) void workerReady.then((controlled) => {
 try { void navigator.storage?.persist?.()?.catch(() => {}); } catch {}
 
 const currentPath = window.location.pathname.replace(/\/+$/, "") || "/";
-const entryModule = currentPath === "/docs" ? "./modules/docs-page/main.jsx" : "./modules/story-page/main.jsx";
-void import(entryModule).catch((error) => {
+const loadEntry = currentPath === "/docs" ? import("./modules/docs-page/main.jsx") : import("./modules/story-page/main.jsx");
+void loadEntry.catch((error) => {
   console.error("应用入口加载失败：", error);
   const root = document.getElementById("root") || document.body.appendChild(document.createElement("div"));
   root.textContent = `应用入口加载失败：${String(error?.message || error)}`;

@@ -166,7 +166,7 @@ export const MAIN_STORY_RESOURCES = {
   partSwitchIcon: () => getPublicAssetUrl("Common_Raid_Jump_Icon.png"),
 };
 
-export function getResourcesUrl(type: ResourcesTypes, arg: string): string {
+export function getResourcesUrl(type: ResourcesTypes, arg: string, voiceLanguage: "cn" | "jp" | "kr" = "jp"): string {
   switch (type) {
     case "eventContent":
       return `${dataUrl}/UIs/01_Common/27_EventContent/${arg}`;
@@ -177,9 +177,14 @@ export function getResourcesUrl(type: ResourcesTypes, arg: string): string {
     case "emotionSound":
       return `${dataUrl}/Audio/Sound/${arg}.wav`;
     case "CharacterVoice": {
-      const voiceDirectory = arg.replace(/(?:.*\/)?([A-Z0-9]*)_MemorialLobby.*/i, "JP_$1");
-      const voiceFilename = arg.split("/").pop();
-      return `${dataUrl}/Audio/VOC_JP/${voiceDirectory}/${voiceFilename}.${oggAudioType}`;
+      const language = (["cn", "jp", "kr"] as const).includes(voiceLanguage) ? voiceLanguage : "jp";
+      const voiceFilename = String(arg || "").split("/").pop()?.replace(/\.(?:ogg|mp3)$/i, "")?.replace(/^(?:JP|KR|CN)_/i, "") || "";
+      const characterName = voiceFilename.match(/^(.+?)_MemorialLobby/i)?.[1] || "";
+      if (!characterName || !voiceFilename) return "";
+      const isChinese = language === "cn";
+      const voiceDirectory = isChinese ? characterName.toLowerCase() : `${language.toUpperCase()}_${characterName}`;
+      const normalizedFilename = isChinese ? voiceFilename.toLowerCase() : voiceFilename;
+      return `${dataUrl}/Audio/VOC_${language.toUpperCase()}/${voiceDirectory}/${normalizedFilename}.${oggAudioType}`;
     }
     case "l2dSpine":
       return `${dataUrl}/UIs/03_Scenario/03_MemoryLobbies/${arg}/${arg}.skel`;

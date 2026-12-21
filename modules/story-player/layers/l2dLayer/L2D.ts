@@ -279,7 +279,7 @@ export function L2DInit() {
       ) {
         currentVoice = eventName;
         eventBus.emit("playAudio", {
-          voiceJPUrl: getResourcesUrl("CharacterVoice", event.data.name),
+          voiceJPUrl: getResourcesUrl("CharacterVoice", event.data.name, usePlayerStore().voiceLanguage),
         });
       } else if (
         // 部分情况下 spine 有声音事件但是不 emit，需要尝试分析 talk 事件
@@ -292,7 +292,7 @@ export function L2DInit() {
         )
       ) {
         eventBus.emit("playAudio", {
-          voiceJPUrl: getResourcesUrl("CharacterVoice", event.stringValue),
+          voiceJPUrl: getResourcesUrl("CharacterVoice", event.stringValue, usePlayerStore().voiceLanguage),
         });
       }
     }

@@ -974,7 +974,7 @@ export const resourcesLoader = {
   async loadCharacterVoice(audioEvents: EventData[]): Promise<void> {
     const audios = audioEvents
       .filter(it => it.name.includes("MemorialLobby") && !unexistL2dSoundEvent.includes(it.name))
-      .map(it => utils.getResourcesUrl("CharacterVoice", it.name));
+      .map(it => utils.getResourcesUrl("CharacterVoice", it.name, privateState.voiceLanguage));
     await Promise.all(audios.map(audio => checkloadAssetAlias(audio, audio, false)));
   },
 
