@@ -392,3 +392,77 @@
   .reader-voice-button.is-playing { animation: none; }
   .reader-marquee.is-overflowing .reader-marquee-track { animation: none; }
 }
+
+/* Reader interaction refinements: hidden chrome, discrete page turns and full-text search. */
+.reader-main.controls-hidden .reader-reading-area { padding-bottom: 0; }
+.reader-main.controls-hidden .reader-current-episode { margin-bottom: 0; }
+.reader-book-page.is-page-mode {
+  column-width: var(--reader-page-column-width, 720px);
+  column-gap: 0;
+  column-fill: auto;
+  overflow-x: hidden;
+  overflow-y: hidden;
+  scroll-snap-type: none;
+  scroll-behavior: auto;
+  overscroll-behavior: none;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: auto;
+}
+.reader-book-page.is-page-mode.effect-simulate,
+.reader-book-page.is-page-mode.effect-cover,
+.reader-book-page.is-page-mode.effect-slide,
+.reader-book-page.is-page-mode.effect-none { scroll-snap-type: none; scroll-behavior: auto; }
+.reader-book-page.is-page-mode > * { break-inside: avoid-column; }
+.reader-search-sheet { top: max(112px, 14vh); bottom: calc(var(--reader-nav-height) + var(--reader-safe-bottom)); display: flex; flex-direction: column; max-height: none; padding-bottom: 0; }
+.reader-search-sheet .reader-sheet-handle { flex: 0 0 auto; }
+.reader-search-top { display: grid; flex: 0 0 auto; grid-template-columns: 38px minmax(0,1fr) auto; align-items: center; gap: 8px; padding: 0 clamp(14px,4vw,30px) 12px; }
+.reader-search-back { display: grid; place-items: center; width: 36px; height: 42px; padding: 0; border: 0; color: var(--reader-text); background: transparent; cursor: pointer; }
+.reader-search-input-wrap { display: flex; align-items: center; gap: 9px; min-width: 0; height: 44px; padding: 0 12px; border-radius: 11px; color: var(--reader-muted); background: var(--reader-surface); }
+.reader-search-input-wrap input { flex: 1 1 auto; width: 100%; min-width: 0; border: 0; outline: 0; color: var(--reader-text); background: transparent; font-size: 14px; font-weight: 650; }
+.reader-search-input-wrap input::placeholder { color: var(--reader-muted); font-weight: 500; }
+.reader-search-input-wrap > button { display: grid; flex: 0 0 auto; place-items: center; width: 27px; height: 30px; padding: 0; border: 0; color: var(--reader-muted); background: transparent; cursor: pointer; }
+.reader-search-submit { min-width: 48px; height: 42px; padding: 0 4px; border: 0; color: var(--reader-active); background: transparent; font-size: 14px; font-weight: 800; cursor: pointer; }
+.reader-search-tabs { display: flex; flex: 0 0 auto; align-items: center; gap: 28px; padding: 0 clamp(20px,4vw,36px) 13px; border-bottom: 0; }
+.reader-search-tabs button { position: relative; min-height: 34px; padding: 0; border: 0; color: var(--reader-muted); background: transparent; font-size: 15px; font-weight: 750; cursor: pointer; }
+.reader-search-tabs button.is-active { color: var(--reader-text); }
+.reader-search-tabs button.is-active::after { position: absolute; right: 0; bottom: -1px; left: 0; height: 3px; border-radius: 3px; background: var(--reader-active); content: ""; }
+.reader-search-sort { display: flex; flex: 0 0 auto; flex-wrap: wrap; gap: 8px; padding: 0 clamp(18px,4vw,30px) 13px; }
+.reader-search-sort button { min-height: 34px; padding: 0 14px; border: 0; border-radius: 9px; color: var(--reader-muted); background: var(--reader-surface); font-size: 11px; font-weight: 750; cursor: pointer; }
+.reader-search-sort button.is-active { color: #f0b18a; background: color-mix(in srgb,var(--reader-active) 22%,var(--reader-surface)); }
+.reader-search-results { flex: 1 1 auto; min-height: 0; padding: 5px clamp(14px,4vw,30px) 22px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.reader-search-result-group { margin: 0 0 17px; }
+.reader-search-result-group h3 { margin: 12px 7px 9px; color: var(--reader-muted); font-size: 12px; font-weight: 800; }
+.reader-search-result-card { display: block; width: 100%; min-height: 64px; margin: 0 0 9px; padding: 14px 15px; border: 0; border-radius: 10px; color: var(--reader-text); background: var(--reader-surface); text-align: left; font-size: 14px; font-weight: 650; line-height: 1.75; white-space: normal; overflow-wrap: anywhere; cursor: pointer; }
+.reader-search-result-card:active { background: var(--reader-soft); }
+.reader-search-hit { padding: 0; color: var(--reader-active); background: transparent; font-weight: 900; }
+.reader-search-state { display: grid; min-height: 120px; place-items: center; padding: 22px; color: var(--reader-muted); font-size: 13px; line-height: 1.7; text-align: center; }
+@media (min-width: 900px) {
+  .reader-search-sheet { top: 7vh; bottom: 84px; left: 50%; width: min(980px,calc(100vw - 80px)); border: 1px solid var(--reader-border); border-bottom: 0; border-radius: 22px 22px 0 0; transform: translateX(-50%); }
+  .reader-search-top { grid-template-columns: 46px minmax(0,1fr) 76px; padding-top: 4px; }
+  .reader-search-input-wrap { height: 48px; }
+  .reader-search-tabs { gap: 34px; padding-left: 36px; }
+  .reader-search-tabs button { font-size: 17px; }
+  .reader-search-sort { gap: 10px; }
+  .reader-search-sort button { min-height: 38px; padding: 0 18px; font-size: 12px; }
+  .reader-search-results { padding-right: 30px; padding-left: 30px; }
+  .reader-search-result-card { padding: 15px 18px; font-size: 15px; }
+}
+@media (max-width: 760px) {
+  .reader-search-sheet { top: calc(90px + env(safe-area-inset-top)); bottom: calc(var(--reader-nav-height) + var(--reader-safe-bottom)); }
+  .reader-search-top { grid-template-columns: 32px minmax(0,1fr) 42px; gap: 6px; padding: 0 14px 10px; }
+  .reader-search-back { width: 30px; height: 40px; }
+  .reader-search-input-wrap { height: 41px; gap: 7px; padding: 0 10px; }
+  .reader-search-input-wrap input { font-size: 13px; }
+  .reader-search-submit { min-width: 40px; height: 40px; font-size: 13px; }
+  .reader-search-tabs { gap: 24px; padding: 0 28px 10px; }
+  .reader-search-tabs button { min-height: 31px; font-size: 14px; }
+  .reader-search-sort { gap: 7px; padding: 0 16px 10px; }
+  .reader-search-sort button { min-height: 31px; padding: 0 11px; font-size: 10px; }
+  .reader-search-results { padding: 3px 15px 18px; }
+  .reader-search-result-group h3 { margin: 11px 5px 8px; font-size: 11px; }
+  .reader-search-result-card { min-height: 58px; margin-bottom: 8px; padding: 12px 13px; border-radius: 9px; font-size: 13px; line-height: 1.75; }
+}
+@media (max-width: 380px) {
+  .reader-search-top { grid-template-columns: 27px minmax(0,1fr) 38px; gap: 4px; padding-right: 10px; padding-left: 10px; }
+  .reader-search-sort button { padding: 0 8px; font-size: 9px; }
+}
