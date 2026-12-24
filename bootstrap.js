@@ -1,4 +1,4 @@
-// 按访问路径选择页面入口：默认进入剧情页面，/docs 进入独立文档页面。
+// 按访问路径选择独立页面入口：/docs 文档、/read 便携剧情阅读器，其余路径进入剧情主页。
 // Service Worker 注册与持久存储申请放到后台执行，不能阻塞页面启动。
 const workerReady = window.__BA_STORY_SW_READY__;
 if (workerReady) void workerReady.then((controlled) => {
@@ -7,7 +7,7 @@ if (workerReady) void workerReady.then((controlled) => {
 try { void navigator.storage?.persist?.()?.catch(() => {}); } catch {}
 
 const currentPath = window.location.pathname.replace(/\/+$/, "") || "/";
-const loadEntry = currentPath === "/docs" ? import("./modules/docs-page/main.jsx") : import("./modules/story-page/main.jsx");
+const loadEntry = currentPath === "/docs" ? import("./modules/docs-page/main.jsx") : currentPath === "/read" ? import("./modules/story-reader/main.jsx") : import("./modules/story-page/main.jsx");
 void loadEntry.catch((error) => {
   console.error("应用入口加载失败：", error);
   const root = document.getElementById("root") || document.body.appendChild(document.createElement("div"));

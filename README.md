@@ -2,7 +2,7 @@
 
 面向浏览器的《蔚蓝档案》（Blue Archive）剧情与相关内容还原站点，目标是**免下载、开箱即玩**，在网页端尽可能 1:1 还原原版演出、交互与阅读体验。项目基于并修改自开源项目 [ba-archive/blue-archive](https://github.com/ba-archive/blue-archive)，并结合当前仓库结构与构建流程进行了二次开发。
 
-完整使用说明、构建流程与相关文档请前往：[www.bluearchive.help/docs](https://www.bluearchive.help/docs)
+完整使用说明、构建流程与相关文档请前往：[www.bluearchive.help/docs](https://www.bluearchive.help/docs)。便携式剧情阅读器可独立访问：[www.bluearchive.help/read](https://www.bluearchive.help/read)。
 
 > **免责声明**：本项目为独立维护的非官方同人／技术交流项目，与 NEXON Games、Yostar 及《蔚蓝档案》官方不存在任何隶属、授权、赞助或合作关系。所有游戏名称、角色、剧情、立绘、音频、视频、动画及衍生素材均归其各自权利人所有。
 

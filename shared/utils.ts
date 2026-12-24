@@ -13,7 +13,7 @@ export function getApiUrl(path: string): string {
   if (!normalized) throw new Error("API 路径不能为空。");
   return `${API_BASE_URL}/${normalized}`;
 }
-export let dataUrl = "https://res.bluearchive.help/image/ba-all-data";
+export let dataUrl = String(import.meta.env.VITE_BA_STORY_RESOURCE_URL || "https://res.bluearchive.help/image/ba-all-data").replace(/\/+$/, "");
 const RESOURCE_CACHE_NAME = "ba-story-cache-v19-resources";
 const resourceFetchPromises = new Map<string, Promise<Response>>();
 
@@ -135,8 +135,22 @@ export async function fetchCachedJsonWithRetry<T = unknown>(input: string | URL 
   }
 }
 
-let oggAudioType = "ogg";
+/** 先检测当前浏览器的 Ogg Vorbis 支持；旧版 iOS / 不完整 WebView 自动使用 MP3。 */
+function detectAudioFileExtension(): "ogg" | "mp3" {
+  if (typeof document === "undefined") return "ogg";
+  try {
+    const audio = document.createElement("audio");
+    const support = audio.canPlayType('audio/ogg; codecs="vorbis"');
+    return support === "maybe" || support === "probably" ? "ogg" : "mp3";
+  } catch { return "mp3"; }
+}
+let audioFileExtension: "ogg" | "mp3" = detectAudioFileExtension();
 let pcMode = false;
+function getAudioFilePath(path: string, fallback: "ogg" | "wav" = "ogg"): string {
+  const value = String(path || "").replace(/^\/+/, "");
+  if (/\.(?:ogg|mp3)$/i.test(value)) return value.replace(/\.ogg$/i, `.${audioFileExtension}`);
+  return `${value}.${fallback === "ogg" ? audioFileExtension : fallback}`;
+}
 let otherSoundMap: OtherSoundsUrls = {
   select: `${dataUrl}/Audio/Sound/UI_Button_Touch.wav`,
   bg_underfire: `${dataUrl}/Audio/Sound/UI_FX_BG_UnderFire.wav`,
@@ -184,7 +198,7 @@ export function getResourcesUrl(type: ResourcesTypes, arg: string, voiceLanguage
       const isChinese = language === "cn";
       const voiceDirectory = isChinese ? characterName.toLowerCase() : `${language.toUpperCase()}_${characterName}`;
       const normalizedFilename = isChinese ? voiceFilename.toLowerCase() : voiceFilename;
-      return `${dataUrl}/Audio/VOC_${language.toUpperCase()}/${voiceDirectory}/${normalizedFilename}.${oggAudioType}`;
+      return `${dataUrl}/Audio/VOC_${language.toUpperCase()}/${voiceDirectory}/${normalizedFilename}.${audioFileExtension}`;
     }
     case "l2dSpine":
       return `${dataUrl}/UIs/03_Scenario/03_MemoryLobbies/${arg}/${arg}.skel`;
@@ -194,18 +208,18 @@ export function getResourcesUrl(type: ResourcesTypes, arg: string, voiceLanguage
       return `${dataUrl}/data/${arg}?t=${Math.floor(Date.now() / 3600000)}`;
     case "bgm": {
       const path = arg.startsWith("Audio/") ? arg : `Audio/BGM/${arg}`;
-      return `${dataUrl}/${/\.(ogg|mp3)$/i.test(path) ? path : `${path}.${oggAudioType}`}`;
+      return `${dataUrl}/${getAudioFilePath(path)}`;
     }
     case "sound": {
       const path = arg.startsWith("Audio/") ? arg : `Audio/Sound/${arg}`;
-      return `${dataUrl}/${/\.(wav|ogg|mp3)$/i.test(path) ? path : `${path}.wav`}`;
+      return `${dataUrl}/${/\.wav$/i.test(path) ? path : getAudioFilePath(path, "wav")}`;
     }
     case "voiceJp":
-      return `${dataUrl}/Audio/VoiceJp/${arg}.${oggAudioType}`;
+      return `${dataUrl}/Audio/VoiceJp/${getAudioFilePath(arg)}`;
     case "voiceCn":
-      return `${dataUrl}/Audio/VoiceCn/${arg}.${oggAudioType}`;
+      return `${dataUrl}/Audio/VoiceCn/${getAudioFilePath(arg)}`;
     case "voiceKr":
-      return `${dataUrl}/Audio/VoiceKr/${arg}.${oggAudioType}`;
+      return `${dataUrl}/Audio/VoiceKr/${getAudioFilePath(arg)}`;
     case "characterSpine": {
       const resourceName = String(arg ?? "").trim();
       if (!resourceName) return "";
@@ -243,7 +257,7 @@ export function getResourcesUrl(type: ResourcesTypes, arg: string, voiceLanguage
     case "video":
       return `${dataUrl}/${String(arg).replace(/^\/+/, "")}.mp4`;
     case "videoSound":
-      return `${dataUrl}/${String(arg).replace(/^\/+/, "")}.ogg`;
+      return `${dataUrl}/${getAudioFilePath(String(arg))}`;
     case "popupImage":
       return `${dataUrl}/UIs/03_Scenario/04_ScenarioImage/${arg}.png`;
     default:
@@ -261,9 +275,9 @@ export function setDataUrl(url: string): void {
   };
 }
 
-/** 设置 OGG 音频的替代格式。 */
-export function setOggAudioType(audioType: "mp3") {
-  oggAudioType = audioType;
+/** 设置音频格式；auto 会依据当前浏览器的 Ogg Vorbis 能力自动回退到 MP3。 */
+export function setOggAudioType(audioType: "ogg" | "mp3" | "auto" = "auto") {
+  audioFileExtension = audioType === "auto" ? detectAudioFileExtension() : audioType;
 }
 
 /** 设置 PC 角色 Spine 资源模式。 */

@@ -729,7 +729,8 @@ export async function init(
   }
 
   const { useMp3, usePC } = props;
-  useMp3 && utils.setOggAudioType("mp3");
+  // useMp3=true 时强制 MP3；默认重新按当前浏览器能力选择 OGG / MP3。
+  utils.setOggAudioType(useMp3 ? "mp3" : "auto");
   utils.setPCMode(Boolean(usePC));
   storyHandler.endCallback = endCallback;
   storyHandler.errorCallback = errorCallback;
