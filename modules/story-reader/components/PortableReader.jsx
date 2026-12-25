@@ -1,0 +1,960 @@
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { BookOpen, Headphones, List, LocateFixed, MessageCircle, Pause, PlayCircle, RotateCcw, Search, Settings2, Sun } from "lucide-react";
+import { getDataDBJson } from "../../../shared/data/database.ts";
+import { buildStoryCatalog } from "../data/storyCatalog.js";
+import { buildCharacterNameIndex, parseStoryUnit } from "../data/storyTextParser.js";
+import { getScenarioScriptData } from "../data/scenarioScripts.js";
+import { READER_TEXTS, SEARCH_LABELS, READER_UI } from "../text.js";
+import { groupSelectionBranches, isPointOverRenderedText } from "../utils/readerHelpers.jsx";
+import { MarqueeText } from "./MarqueeText.jsx";
+import { ReaderSearchPanel } from "./ReaderSearchPanel.jsx";
+import { ReaderCatalogPanel } from "./ReaderCatalogPanel.jsx";
+import { ReaderSettingsPanel } from "./ReaderSettingsPanel.jsx";
+import { useStorySearch } from "../hooks/useStorySearch.js";
+import { writeReaderProgress } from "../utils/readerProgress.js";
+import { useReaderProgress } from "../hooks/useReaderProgress.js";
+import "../styles/reader.css";
+
+export function PortableReader({ language = "cn", onLanguageChange, userName = "sensei" }) {
+  const t = READER_TEXTS[language] || READER_TEXTS.cn;
+  const [catalog, setCatalog] = useState([]);
+  const { savedAtStartup, pendingRestoreRef, catalogReadyRef, resolveInitialSelection } = useReaderProgress();
+  const [characterNames, setCharacterNames] = useState(new Map());
+  const [catalogLoading, setCatalogLoading] = useState(true);
+  const [catalogError, setCatalogError] = useState("");
+  const [category, setCategory] = useState("all");
+  const [search, setSearch] = useState("");
+  const [pendingSearchJump, setPendingSearchJump] = useState(null);
+  const [selectedStoryId, setSelectedStoryId] = useState("");
+  const [selectedEpisodeId, setSelectedEpisodeId] = useState("");
+  const [lines, setLines] = useState([]);
+  const [contentLoading, setContentLoading] = useState(false);
+  const [contentReadyKey, setContentReadyKey] = useState("");
+  const [contentError, setContentError] = useState("");
+  const [theme, setTheme] = useState(() => {
+    try { const value = localStorage.getItem("ba-story-reader-theme"); return ["paper", "sepia", "sage", "slate", "dark", "midnight", "charcoal"].includes(value) ? value : "dark"; } catch { return "dark"; }
+  });
+  const [fontSize, setFontSize] = useState(() => {
+    try { return Math.min(34, Math.max(16, Number(localStorage.getItem("ba-story-reader-font-size")) || 22)); } catch { return 22; }
+  });
+  const [pageEffect, setPageEffect] = useState(() => {
+    try {
+      const saved = localStorage.getItem("ba-story-reader-page-effect");
+      if (savedAtStartup?.readingMode === "page") return ["simulate", "cover", "slide"].includes(saved) ? saved : "cover";
+      if (savedAtStartup?.readingMode === "scroll") return "vertical";
+      if (["simulate", "cover", "slide", "vertical"].includes(saved)) return saved;
+      if (saved === "none") return "cover";
+      return localStorage.getItem("ba-story-reader-mode") === "page" ? "cover" : "vertical";
+    } catch { return "vertical"; }
+  });
+  const [readingMode, setReadingMode] = useState(() => {
+    if (savedAtStartup?.readingMode === "page" || savedAtStartup?.readingMode === "scroll") return savedAtStartup.readingMode;
+    try { const savedEffect = localStorage.getItem("ba-story-reader-page-effect"); if (["simulate", "cover", "slide", "none"].includes(savedEffect)) return "page"; if (savedEffect === "vertical") return "scroll"; const value = localStorage.getItem("ba-story-reader-mode"); return value === "page" ? "page" : "scroll"; } catch { return "scroll"; }
+  });
+  const [pageLayouts, setPageLayouts] = useState([]);
+  const [pageLayoutsEpisodeKey, setPageLayoutsEpisodeKey] = useState("");
+  const [currentPage, setCurrentPage] = useState(0);
+  const [controlsVisible, setControlsVisible] = useState(false);
+  const [activePanel, setActivePanel] = useState("");
+  const [noticeMessage, setNoticeMessage] = useState("");
+  const [pageTurnDirection, setPageTurnDirection] = useState("");
+  const [brightness, setBrightness] = useState(() => { try { return Math.min(130, Math.max(55, Number(localStorage.getItem("ba-story-reader-brightness")) || 100)); } catch { return 100; } });
+  const [lineSpacing, setLineSpacing] = useState(() => { try { return Math.min(2.6, Math.max(1.45, Number(localStorage.getItem("ba-story-reader-line-spacing")) || 2.1)); } catch { return 2.1; } });
+  const [fontFamily, setFontFamily] = useState(() => { try { return localStorage.getItem("ba-story-reader-font-family") === "serif" ? "serif" : "system"; } catch { return "system"; } });
+  const [backgroundStyle, setBackgroundStyle] = useState(() => { try { return localStorage.getItem("ba-story-reader-background") || "plain"; } catch { return "plain"; } });
+  const [readerProgress, setReaderProgress] = useState(0);
+  const [uiScale, setUiScale] = useState(1);
+  const [voiceLanguage, setVoiceLanguage] = useState(() => {
+    try { const saved = localStorage.getItem("ba-story-reader-voice-language"); return ["cn", "jp", "kr"].includes(saved) ? saved : "jp"; } catch { return "jp"; }
+  });
+  const [playingVoiceKey, setPlayingVoiceKey] = useState("");
+  const [autoPlay, setAutoPlay] = useState(false);
+  const [audioPaused, setAudioPaused] = useState(true);
+  const [audioProgress, setAudioProgress] = useState(0);
+  const [audioDuration, setAudioDuration] = useState(0);
+  const autoPlayActiveRef = useRef(false);
+  const autoPlayQueueRef = useRef([]);
+  const autoPlayIndexRef = useRef(-1);
+  const readerContentRef = useRef(null);
+  const readerMeasureRef = useRef(null);
+  const pageSheetRef = useRef(null);
+  const lineElementRefs = useRef(new Map());
+  const requestIdRef = useRef(0);
+  const voiceAudioRef = useRef(null);
+  const voiceAudioKeyRef = useRef("");
+  const touchStartRef = useRef(null);
+  const pageWheelLockRef = useRef(0);
+  const pageTurnTimerRef = useRef(null);
+  const pageTurnAnimationRef = useRef(null);
+  const pageTurnLockRef = useRef(false);
+  const noticeTimerRef = useRef(null);
+  const showNotice = useCallback((message) => {
+    setNoticeMessage(message);
+    if (noticeTimerRef.current) window.clearTimeout(noticeTimerRef.current);
+    noticeTimerRef.current = window.setTimeout(() => setNoticeMessage(""), 2200);
+  }, []);
+  const notifyVoiceError = useCallback(() => showNotice(t.voiceError), [showNotice, t.voiceError]);
+
+  useEffect(() => {
+    let cancelled = false;
+    setCatalogLoading(true);
+    setCatalogError("");
+    Promise.all([buildStoryCatalog(language), Promise.resolve().then(() => getDataDBJson("ScenarioCharacterNameExcel.json"))]).then(([stories, rows]) => {
+      if (cancelled) return;
+      setCatalog(stories);
+      setCharacterNames(buildCharacterNameIndex(rows));
+      const initialSelection = resolveInitialSelection(stories);
+      if (initialSelection) {
+        setSelectedStoryId(initialSelection.storyId);
+        setSelectedEpisodeId(initialSelection.episodeId);
+      } else {
+        setSelectedStoryId((current) => stories.some((story) => story.id === current) ? current : stories[0]?.id || "");
+        setSelectedEpisodeId((current) => {
+          const activeStory = stories.find((story) => story.id === selectedStoryId) || stories[0];
+          return activeStory?.episodes.some((episode) => episode.id === current) ? current : activeStory?.episodes[0]?.id || "";
+        });
+      }
+    }).catch((error) => {
+      if (cancelled) return;
+      console.error("[便携式阅读器] 剧情目录初始化失败：", error);
+      setCatalogError(error?.message || t.scriptError);
+      setCatalog([]);
+    }).finally(() => { if (!cancelled) setCatalogLoading(false); });
+    return () => { cancelled = true; };
+  }, [language, resolveInitialSelection]);
+
+  const visibleStories = useMemo(() => {
+    const keyword = search.trim().toLocaleLowerCase();
+    return catalog.flatMap((story) => {
+      if (category !== "all" && story.category !== category) return [];
+      if (!keyword) return [story];
+      const storyTitleText = `${story.title} ${story.volume} ${story.chapter} ${story.mainVolumeTitle || ""}`.toLocaleLowerCase();
+      const matchedEpisodes = story.episodes.filter((episode) => String(episode.title || "").toLocaleLowerCase().includes(keyword));
+      if (storyTitleText.includes(keyword)) return [{ ...story, displayEpisodes: story.episodes }];
+      return matchedEpisodes.length ? [{ ...story, displayEpisodes: matchedEpisodes }] : [];
+    });
+  }, [catalog, category, search]);
+  const catalogGroups = useMemo(() => {
+    const groups = [];
+    const mainParts = new Map();
+    const genericGroupMap = new Map();
+    const partLabel = (part) => t.mainPartNames?.[part - 1] || t.mainPart.replace("{part}", String(part));
+    const mainStories = visibleStories.filter((story) => story.category === "main" && Number(story.mainPart) > 0);
+    for (const story of mainStories) {
+      const partNumber = Number(story.mainPart);
+      let part = mainParts.get(partNumber);
+      if (!part) { part = { id: `main-part-${partNumber}`, kind: "mainPart", partNumber, title: partLabel(partNumber), volumes: [], volumeMap: new Map(), stories: [], episodeCount: 0 }; mainParts.set(partNumber, part); }
+      const volumeKey = `${partNumber}:${story.mainVolumeId}`;
+      let volume = part.volumeMap.get(volumeKey);
+      if (!volume) {
+        let title = story.mainVolumeTitle || story.volume || story.title;
+        // MainStories 已提供带有 Vol 标识的本地化标题，不在此重复添加 Vol.X。
+        volume = { id: `main-volume-${volumeKey}`, sourceId: story.mainVolumeId, title, kind: story.mainVolumeKind, number: story.mainVolumeNumber, chapters: [], episodeCount: 0 };
+        part.volumeMap.set(volumeKey, volume);
+        part.volumes.push(volume);
+      }
+      const chapter = { ...story, displayEpisodes: story.displayEpisodes || story.episodes };
+      volume.chapters.push(chapter);
+      volume.episodeCount += chapter.displayEpisodes.length;
+      part.stories.push(chapter);
+      part.episodeCount += chapter.displayEpisodes.length;
+    }
+    for (const part of [...mainParts.values()].sort((a, b) => a.partNumber - b.partNumber)) {
+      part.volumes.forEach((volume) => volume.chapters.sort((a, b) => a.mainChapterNumber - b.mainChapterNumber));
+      groups.push(part);
+    }
+    visibleStories.filter((story) => story.category !== "main" || !Number(story.mainPart)).forEach((story) => {
+      const title = story.volume || story.title;
+      const id = story.volume ? `${story.category}:volume:${story.volume}` : `${story.category}:story:${story.id}`;
+      let group = genericGroupMap.get(id);
+      if (!group) { group = { id, kind: "generic", title, category: story.category, stories: [], episodeCount: 0 }; genericGroupMap.set(id, group); groups.push(group); }
+      const displayEpisodes = story.displayEpisodes || story.episodes;
+      group.stories.push({ ...story, displayEpisodes });
+      group.episodeCount += displayEpisodes.length;
+    });
+    return groups;
+  }, [visibleStories, language, t.mainPart, t.mainPartNames]);
+  const [expandedCatalogGroups, setExpandedCatalogGroups] = useState(() => new Set());
+  const [expandedCatalogChapters, setExpandedCatalogChapters] = useState(() => new Set());
+  const selectedStory = useMemo(() => catalog.find((story) => story.id === selectedStoryId) || null, [catalog, selectedStoryId]);
+  const selectedEpisode = useMemo(() => selectedStory?.episodes.find((episode) => episode.id === selectedEpisodeId) || selectedStory?.episodes[0] || null, [selectedStory, selectedEpisodeId]);
+  const selectedContentKey = `${selectedStoryId}::${selectedEpisodeId}::${language}`;
+  const pageContentItems = useMemo(() => {
+    const items = [];
+    if (selectedEpisode) items.push({ kind: "heading", key: "chapter-heading" });
+    if (contentLoading) items.push({ kind: "state", key: "loading", text: t.loadingText });
+    else if (contentError) items.push({ kind: "state", key: "error", text: contentError, error: true });
+    else if (!lines.length) items.push({ kind: "state", key: "empty", text: t.noText });
+    else lines.forEach((line, lineIndex) => items.push({ kind: "line", key: `line-${lineIndex}`, line, lineIndex }));
+    return items;
+  }, [selectedEpisode, contentLoading, contentError, lines, t.loadingText, t.noText]);
+  const currentPageLayoutKey = [selectedStoryId, selectedEpisodeId, contentLoading ? "loading" : contentError ? "error" : `lines-${lines.length}`].join("::");
+  const labels = useMemo(() => ({ narrator: t.narrator, option: t.option, title: t.titleLabel, place: t.place, unknownSpeaker: t.unknownSpeaker }), [language]);
+  const getLineVoiceUrl = useCallback((line) => line?.voiceUrls?.[voiceLanguage] || ((voiceLanguage === "cn" || voiceLanguage === "kr") ? line?.voiceUrls?.jp : "") || "", [voiceLanguage]);
+
+  useEffect(() => {
+    if (selectedStoryId && !visibleStories.some((story) => story.id === selectedStoryId)) setSelectedStoryId("");
+  }, [visibleStories, selectedStoryId]);
+  useEffect(() => {
+    if (!selectedStoryId) { setSelectedEpisodeId(""); return; }
+    setSelectedEpisodeId((current) => selectedStory?.episodes.some((episode) => episode.id === current) ? current : selectedStory?.episodes[0]?.id || "");
+  }, [selectedStoryId]);
+  useEffect(() => {
+    if (!selectedStoryId) return;
+    const activeStory = visibleStories.find((story) => story.id === selectedStoryId);
+    if (activeStory?.mainVolumeId) {
+      const volumeId = `main-volume-${activeStory.mainPart}:${activeStory.mainVolumeId}`;
+      setExpandedCatalogGroups((current) => new Set([...current, volumeId]));
+      setExpandedCatalogChapters((current) => new Set([...current, activeStory.id]));
+      return;
+    }
+    const activeGroup = catalogGroups.find((group) => group.kind === "generic" && group.stories.some((story) => story.id === selectedStoryId));
+    if (activeGroup) setExpandedCatalogGroups((current) => new Set([...current, activeGroup.id]));
+  }, [catalogGroups, visibleStories, selectedStoryId]);
+  useEffect(() => { try { localStorage.setItem("ba-story-reader-voice-language", voiceLanguage); } catch {} }, [voiceLanguage]);
+  useEffect(() => { try { localStorage.setItem("ba-story-reader-mode", readingMode); } catch {} }, [readingMode]);
+  useEffect(() => { try { localStorage.setItem("ba-story-reader-page-effect", pageEffect); } catch {} }, [pageEffect]);
+  useEffect(() => { try { localStorage.setItem("ba-story-reader-theme", theme); } catch {} }, [theme]);
+  useEffect(() => { try { localStorage.setItem("ba-story-reader-brightness", String(brightness)); } catch {} }, [brightness]);
+  useEffect(() => { try { localStorage.setItem("ba-story-reader-line-spacing", String(lineSpacing)); } catch {} }, [lineSpacing]);
+  useEffect(() => { try { localStorage.setItem("ba-story-reader-font-family", fontFamily); } catch {} }, [fontFamily]);
+  useEffect(() => { try { localStorage.setItem("ba-story-reader-background", backgroundStyle); } catch {} }, [backgroundStyle]);
+  useEffect(() => {
+    if (!activePanel) return undefined;
+    const closeOnEscape = (event) => { if (event.key === "Escape") setActivePanel(""); };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [activePanel]);
+  useEffect(() => {
+    const measure = () => {
+      if (window.matchMedia?.("(min-width: 900px)").matches) { setUiScale(1); return; }
+      const width = window.visualViewport?.width || window.innerWidth || 390;
+      const height = window.visualViewport?.height || window.innerHeight || 844;
+      const scale = Math.min(width / 390, height / 844);
+      setUiScale(Math.max(.86, Math.min(1.2, scale)));
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    window.visualViewport?.addEventListener("resize", measure);
+    return () => { window.removeEventListener("resize", measure); window.visualViewport?.removeEventListener("resize", measure); };
+  }, []);
+
+  useEffect(() => {
+    if (typeof Audio === "undefined") return undefined;
+    const audio = new Audio();
+    audio.preload = "none";
+    const updateProgress = () => setAudioProgress(Number.isFinite(audio.currentTime) ? audio.currentTime : 0);
+    const updateDuration = () => setAudioDuration(Number.isFinite(audio.duration) ? audio.duration : 0);
+    const onPlay = () => setAudioPaused(false);
+    const onPause = () => { if (audio.paused) setAudioPaused(true); };
+    const onEnded = () => {
+      setAudioProgress(0);
+      if (!autoPlayActiveRef.current) { setPlayingVoiceKey(""); voiceAudioKeyRef.current = ""; setAudioPaused(true); return; }
+      const nextIndex = autoPlayIndexRef.current + 1;
+      const nextItem = autoPlayQueueRef.current[nextIndex];
+      if (!nextItem) {
+        autoPlayActiveRef.current = false;
+        autoPlayQueueRef.current = [];
+        autoPlayIndexRef.current = -1;
+        voiceAudioKeyRef.current = "";
+        setPlayingVoiceKey("");
+        setAudioDuration(0);
+        setAudioPaused(true);
+        setAutoPlay(false);
+        return;
+      }
+      autoPlayIndexRef.current = nextIndex;
+      setAudioPaused(true);
+      audio.src = nextItem.url;
+      audio.load();
+      audio.currentTime = 0;
+      voiceAudioKeyRef.current = nextItem.key;
+      setPlayingVoiceKey(nextItem.key);
+      setAudioProgress(0);
+      setAudioDuration(0);
+      const result = audio.play();
+      if (result && typeof result.catch === "function") result.catch((error) => {
+        console.warn("[剧情阅读器] 自动播放失败：", error);
+        autoPlayActiveRef.current = false;
+        autoPlayQueueRef.current = [];
+        autoPlayIndexRef.current = -1;
+        setAutoPlay(false);
+        setPlayingVoiceKey("");
+        notifyVoiceError();
+      });
+    };
+    const onError = () => {
+      setPlayingVoiceKey("");
+      setAudioPaused(true);
+      notifyVoiceError();
+      voiceAudioKeyRef.current = "";
+      if (autoPlayActiveRef.current) {
+        autoPlayActiveRef.current = false;
+        autoPlayQueueRef.current = [];
+        autoPlayIndexRef.current = -1;
+        setAutoPlay(false);
+      }
+    };
+    audio.addEventListener("timeupdate", updateProgress);
+    audio.addEventListener("loadedmetadata", updateDuration);
+    audio.addEventListener("durationchange", updateDuration);
+    audio.addEventListener("play", onPlay);
+    audio.addEventListener("pause", onPause);
+    audio.addEventListener("ended", onEnded);
+    audio.addEventListener("error", onError);
+    voiceAudioRef.current = audio;
+    return () => {
+      audio.pause();
+      audio.removeEventListener("timeupdate", updateProgress);
+      audio.removeEventListener("loadedmetadata", updateDuration);
+      audio.removeEventListener("durationchange", updateDuration);
+      audio.removeEventListener("play", onPlay);
+      audio.removeEventListener("pause", onPause);
+      audio.removeEventListener("ended", onEnded);
+      audio.removeEventListener("error", onError);
+      audio.src = "";
+      voiceAudioRef.current = null;
+    };
+  }, [notifyVoiceError]);
+
+  useEffect(() => {
+    const audio = voiceAudioRef.current;
+    if (audio) { audio.pause(); audio.currentTime = 0; }
+    autoPlayActiveRef.current = false;
+    autoPlayQueueRef.current = [];
+    autoPlayIndexRef.current = -1;
+    setAutoPlay(false);
+    setAudioPaused(true);
+    setAudioProgress(0);
+    setAudioDuration(0);
+    voiceAudioKeyRef.current = "";
+    setPlayingVoiceKey("");
+  }, [selectedStoryId, selectedEpisodeId, voiceLanguage, language]);
+
+  useEffect(() => {
+    if (!selectedEpisode) { setLines([]); setContentLoading(false); setContentError(""); setContentReadyKey(selectedContentKey); return; }
+    let cancelled = false;
+    const requestId = ++requestIdRef.current;
+    setContentLoading(true);
+    setContentReadyKey("");
+    setContentError("");
+    setLines([]);
+    const load = async () => {
+      const result = [];
+      let activeSelectionGroup = 0;
+      for (let index = 0; index < selectedEpisode.groupIds.length; index += 1) {
+        const groupId = selectedEpisode.groupIds[index];
+        if (activeSelectionGroup !== 0) { result.push({ type: "selectionMarker", selectionGroup: 0 }); activeSelectionGroup = 0; }
+        if (index > 0) {
+          const segmentTitle = selectedEpisode.segments?.[index]?.title;
+          result.push({ type: "divider", label: segmentTitle || `${t.segment} ${index + 1}`, groupId });
+        }
+        const data = getScenarioScriptData(groupId);
+        if (!Array.isArray(data?.content)) continue;
+        for (const unit of data.content) {
+          const selectionGroup = Number(unit?.SelectionGroup) || 0;
+          if (selectionGroup !== activeSelectionGroup) { result.push({ type: "selectionMarker", selectionGroup }); activeSelectionGroup = selectionGroup; }
+          const parsed = parseStoryUnit(unit, { language, characterNames, labels, userName });
+          if (parsed.length) result.push(...parsed);
+        }
+      }
+      if (activeSelectionGroup !== 0) result.push({ type: "selectionMarker", selectionGroup: 0 });
+      return groupSelectionBranches(result, labels.option);
+    };
+    Promise.resolve().then(load).then((result) => {
+      if (cancelled || requestId !== requestIdRef.current) return;
+      setLines(result);
+    }).catch((error) => {
+      if (cancelled || requestId !== requestIdRef.current) return;
+      console.error("[便携式阅读器] 剧情文本读取失败：", error);
+      setContentError(error?.message || t.scriptError);
+    }).finally(() => { if (!cancelled && requestId === requestIdRef.current) { setContentLoading(false); setContentReadyKey(selectedContentKey); } });
+    return () => { cancelled = true; };
+  }, [selectedStoryId, selectedEpisodeId, selectedEpisode, selectedContentKey, language, characterNames, labels, t.segment, userName]);
+
+  useEffect(() => {
+    if (readerContentRef.current) { readerContentRef.current.scrollTop = 0; readerContentRef.current.scrollLeft = 0; }
+    setReaderProgress(0);
+    setCurrentPage(0);
+    setPageTurnDirection("");
+    pageTurnLockRef.current = false;
+    if (pageTurnTimerRef.current) window.clearTimeout(pageTurnTimerRef.current);
+    if (pageTurnAnimationRef.current) { pageTurnAnimationRef.current.cancel(); pageTurnAnimationRef.current = null; }
+  }, [selectedStoryId, selectedEpisodeId, readingMode]);
+
+  useEffect(() => () => {
+    if (pageTurnTimerRef.current) window.clearTimeout(pageTurnTimerRef.current);
+    if (pageTurnAnimationRef.current) pageTurnAnimationRef.current.cancel();
+    pageTurnAnimationRef.current = null;
+    pageTurnLockRef.current = false;
+  }, []);
+
+  useLayoutEffect(() => {
+    const episodeKey = currentPageLayoutKey;
+    if (readingMode !== "page") { setPageLayouts([]); setPageLayoutsEpisodeKey(episodeKey); return undefined; }
+    const viewport = readerContentRef.current;
+    const measureRoot = readerMeasureRef.current;
+    if (!viewport || !measureRoot) return undefined;
+    let frame = 0;
+    const measure = () => {
+      measureRoot.style.width = `${Math.max(1, viewport.clientWidth)}px`;
+      const sheet = measureRoot.querySelector(".reader-page-measure-sheet");
+      if (!sheet) return;
+      const sheetStyle = window.getComputedStyle(sheet);
+      const verticalPadding = (parseFloat(sheetStyle.paddingTop) || 0) + (parseFloat(sheetStyle.paddingBottom) || 0);
+      const availableHeight = Math.max(120, viewport.clientHeight - verticalPadding);
+      const itemElements = Array.from(sheet.querySelectorAll(".reader-page-items > .reader-page-item"));
+      const nextPages = [];
+      let currentItems = [];
+      let usedHeight = 0;
+      itemElements.forEach((item, index) => {
+        const itemHeight = Math.max(1, Math.ceil(item.getBoundingClientRect().height));
+        if (currentItems.length && usedHeight + itemHeight > availableHeight) { nextPages.push(currentItems); currentItems = []; usedHeight = 0; }
+        currentItems.push(index);
+        usedHeight += itemHeight;
+      });
+      if (currentItems.length) nextPages.push(currentItems);
+      if (!nextPages.length) nextPages.push([]);
+      setPageLayouts((previous) => previous.length === nextPages.length && previous.every((page, pageIndex) => page.length === nextPages[pageIndex].length && page.every((itemIndex, itemIndexPosition) => itemIndex === nextPages[pageIndex][itemIndexPosition])) ? previous : nextPages);
+      setPageLayoutsEpisodeKey(episodeKey);
+      setCurrentPage((previous) => Math.min(Math.max(0, previous), nextPages.length - 1));
+    };
+    const scheduleMeasure = () => { if (frame) window.cancelAnimationFrame(frame); frame = window.requestAnimationFrame(measure); };
+    measure();
+    const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(scheduleMeasure) : null;
+    observer?.observe(viewport);
+    window.addEventListener("resize", scheduleMeasure);
+    return () => { if (frame) window.cancelAnimationFrame(frame); observer?.disconnect(); window.removeEventListener("resize", scheduleMeasure); };
+  }, [readingMode, pageContentItems, fontSize, uiScale, lineSpacing, fontFamily, selectedStoryId, selectedEpisodeId, currentPageLayoutKey]);
+  useEffect(() => {
+    if (readingMode === "page") setReaderProgress(pageLayouts.length > 1 ? currentPage / (pageLayouts.length - 1) * 100 : 0);
+  }, [readingMode, pageLayouts.length, currentPage]);
+  useEffect(() => {
+    const saved = pendingRestoreRef.current;
+    if (!saved || selectedStoryId !== saved.storyId || selectedEpisodeId !== saved.episodeId || contentLoading || contentReadyKey !== selectedContentKey || !catalogReadyRef.current) return undefined;
+    if (readingMode === "page" && (!pageLayouts.length || pageLayoutsEpisodeKey !== currentPageLayoutKey)) return undefined;
+    const frame = requestAnimationFrame(() => {
+      if (pendingRestoreRef.current !== saved) return;
+      const viewport = readerContentRef.current;
+      if (!viewport) return;
+      if (readingMode === "page") {
+        const targetPage = Math.min(pageLayouts.length - 1, Math.max(0, saved.pageIndex));
+        setCurrentPage(targetPage);
+        setReaderProgress(pageLayouts.length > 1 ? targetPage / (pageLayouts.length - 1) * 100 : 0);
+      } else {
+        const maxScroll = Math.max(0, viewport.scrollHeight - viewport.clientHeight);
+        const anchor = Number.isInteger(saved.lineIndex) ? viewport.querySelector(`.reader-dialogue-line[data-line-index="${saved.lineIndex}"]`) : null;
+        if (anchor) {
+          const viewportRect = viewport.getBoundingClientRect();
+          const anchorRect = anchor.getBoundingClientRect();
+          const anchorDocumentTop = viewport.scrollTop + anchorRect.top - viewportRect.top;
+          viewport.scrollTop = Math.max(0, Math.min(maxScroll, anchorDocumentTop - saved.lineOffset));
+        } else {
+          const sameViewport = saved.clientHeight > 0 && saved.clientHeight === viewport.clientHeight && saved.scrollHeight === viewport.scrollHeight;
+          const requestedTop = sameViewport ? saved.scrollTop : saved.scrollRatio * maxScroll;
+          viewport.scrollTop = Math.max(0, Math.min(maxScroll, requestedTop));
+        }
+        setReaderProgress(maxScroll > 0 ? viewport.scrollTop / maxScroll * 100 : 0);
+      }
+      pendingRestoreRef.current = null;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [pendingRestoreRef, catalogReadyRef, selectedStoryId, selectedEpisodeId, contentLoading, contentReadyKey, selectedContentKey, readingMode, pageLayouts, pageLayoutsEpisodeKey, currentPageLayoutKey, lines.length]);
+
+  const persistCurrentProgress = useCallback((overrides = {}) => {
+    if (!selectedStoryId || !selectedEpisodeId || contentLoading || contentReadyKey !== selectedContentKey) return;
+    const pending = pendingRestoreRef.current;
+    if (pending && pending.storyId === selectedStoryId && pending.episodeId === selectedEpisodeId) return;
+    const viewport = readerContentRef.current;
+    const maxScroll = Math.max(0, (viewport?.scrollHeight || 0) - (viewport?.clientHeight || 0));
+    const viewportRect = viewport?.getBoundingClientRect();
+    const visibleLines = viewport ? Array.from(viewport.querySelectorAll(".reader-dialogue-line[data-line-index]")) : [];
+    const anchor = visibleLines.find((element) => { const rect = element.getBoundingClientRect(); return rect.bottom > (viewportRect?.top || 0) + 1 && rect.top < (viewportRect?.bottom || 0) - 1; });
+    const anchorRect = anchor?.getBoundingClientRect();
+    writeReaderProgress({
+      storyId: selectedStoryId, episodeId: selectedEpisodeId, readingMode,
+      pageIndex: Number.isInteger(overrides.pageIndex) ? overrides.pageIndex : currentPage,
+      lineIndex: anchor ? Number(anchor.dataset.lineIndex) : null,
+      lineOffset: anchor && viewportRect && anchorRect ? anchorRect.top - viewportRect.top : 0,
+      scrollTop: viewport?.scrollTop || 0,
+      scrollRatio: maxScroll > 0 ? Math.max(0, Math.min(1, (viewport?.scrollTop || 0) / maxScroll)) : readerProgress / 100,
+      clientHeight: viewport?.clientHeight || 0, scrollHeight: viewport?.scrollHeight || 0,
+    });
+  }, [selectedStoryId, selectedEpisodeId, readingMode, currentPage, readerProgress, contentLoading, contentReadyKey, selectedContentKey, pendingRestoreRef]);
+  const progressSaverRef = useRef(persistCurrentProgress);
+  progressSaverRef.current = persistCurrentProgress;
+  useEffect(() => () => progressSaverRef.current?.(), []);
+
+  useEffect(() => {
+    if (!catalogReadyRef.current || !selectedStoryId || !selectedEpisodeId || contentLoading) return undefined;
+    const pending = pendingRestoreRef.current;
+    if (pending && pending.storyId === selectedStoryId && pending.episodeId === selectedEpisodeId) return undefined;
+    if (pending) pendingRestoreRef.current = null;
+    const save = () => persistCurrentProgress();
+    const timer = window.setTimeout(save, 180);
+    window.addEventListener("pagehide", save);
+    return () => { window.clearTimeout(timer); window.removeEventListener("pagehide", save); };
+  }, [catalogReadyRef, pendingRestoreRef, persistCurrentProgress, lines.length, contentLoading]);
+
+  const updateFontSize = useCallback((next) => {
+    const value = Math.min(34, Math.max(16, next));
+    setFontSize(value);
+    try { localStorage.setItem("ba-story-reader-font-size", String(value)); } catch {}
+  }, []);
+  const goToPage = useCallback((nextPage) => {
+    if (readingMode !== "page") return;
+    const target = Math.max(0, Math.min(Math.max(0, pageLayouts.length - 1), Number(nextPage) || 0));
+    if (pageTurnTimerRef.current) window.clearTimeout(pageTurnTimerRef.current);
+    if (pageTurnAnimationRef.current) { pageTurnAnimationRef.current.cancel(); pageTurnAnimationRef.current = null; }
+    pageTurnLockRef.current = false;
+    setPageTurnDirection("");
+    setCurrentPage(target);
+    setReaderProgress(pageLayouts.length > 1 ? target / (pageLayouts.length - 1) * 100 : 0);
+    persistCurrentProgress({ pageIndex: target });
+  }, [readingMode, pageLayouts.length, persistCurrentProgress]);
+
+    const jumpToCurrentVoice = useCallback(() => {
+    if (!playingVoiceKey) return;
+    const queueItem = autoPlayQueueRef.current[autoPlayIndexRef.current];
+    const lineIndex = Number.isInteger(queueItem?.index) ? queueItem.index : lines.findIndex((line, index) => `${line.groupId || "story"}-${index}` === playingVoiceKey);
+    if (lineIndex < 0) return;
+    if (readingMode === "page") {
+      const itemIndex = pageContentItems.findIndex((item) => item.kind === "line" && item.lineIndex === lineIndex);
+      const targetPage = pageLayouts.findIndex((page) => page.includes(itemIndex));
+      if (targetPage >= 0) goToPage(targetPage);
+    } else {
+      const container = readerContentRef.current;
+      const lineElement = lineElementRefs.current.get(lineIndex);
+      if (container && lineElement) {
+        const lineRect = lineElement.getBoundingClientRect();
+        const containerRect = container.getBoundingClientRect();
+        const targetTop = container.scrollTop + lineRect.top - containerRect.top - container.clientHeight / 2 + lineRect.height / 2;
+        container.scrollTo({ top: Math.max(0, targetTop), behavior: "smooth" });
+      }
+    }
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const currentElement = lineElementRefs.current.get(lineIndex);
+      if (!currentElement) return;
+      currentElement.classList.remove("is-voice-jump");
+      void currentElement.offsetWidth;
+      currentElement.classList.add("is-voice-jump");
+      window.setTimeout(() => currentElement.classList.remove("is-voice-jump"), 1150);
+    }));
+  }, [playingVoiceKey, lines, readingMode, pageContentItems, pageLayouts, goToPage]);
+
+  const turnPage = useCallback((direction) => {
+    if (readingMode !== "page" || pageTurnLockRef.current) return;
+    const lastPage = Math.max(0, pageLayouts.length - 1);
+    const target = Math.max(0, Math.min(lastPage, currentPage + (direction < 0 ? -1 : 1)));
+    if (target === currentPage) return;
+    const turn = direction < 0 ? "previous" : "next";
+    if (pageEffect === "none") {
+      setCurrentPage(target);
+      setReaderProgress(lastPage > 0 ? target / lastPage * 100 : 0);
+      persistCurrentProgress({ pageIndex: target });
+      return;
+    }
+    if (pageTurnTimerRef.current) window.clearTimeout(pageTurnTimerRef.current);
+    if (pageTurnAnimationRef.current) { pageTurnAnimationRef.current.cancel(); pageTurnAnimationRef.current = null; }
+    pageTurnLockRef.current = true;
+    setPageTurnDirection(`${turn}-exit`);
+    // Keep the old page mounted for its exit phase; only then mount the target page.
+    pageTurnTimerRef.current = window.setTimeout(() => {
+      setCurrentPage(target);
+      setReaderProgress(lastPage > 0 ? target / lastPage * 100 : 0);
+      persistCurrentProgress({ pageIndex: target });
+      setPageTurnDirection(`${turn}-enter`);
+      pageTurnTimerRef.current = null;
+    }, 180);
+  }, [currentPage, readingMode, pageLayouts.length, pageEffect, persistCurrentProgress]);
+
+  useEffect(() => {
+    if (!pageTurnDirection.endsWith("-enter")) return undefined;
+    const node = pageSheetRef.current;
+    const turn = pageTurnDirection.startsWith("previous") ? "previous" : "next";
+    if (!node) {
+      pageTurnLockRef.current = false;
+      setPageTurnDirection("");
+      return undefined;
+    }
+    const isPrevious = turn === "previous";
+    const mode = pageEffect === "none" || pageEffect === "vertical" ? "cover" : pageEffect;
+    const fromSide = isPrevious ? -1 : 1;
+    const fromClip = isPrevious ? "inset(0 88% 0 0)" : "inset(0 0 0 88%)";
+    let frames;
+    if (mode === "simulate") {
+      node.style.transformOrigin = isPrevious ? "right center" : "left center";
+      frames = [
+        { opacity: 0.04, filter: "blur(1.4px) brightness(.72)", transform: `perspective(1400px) rotateY(${isPrevious ? "13deg" : "-13deg"}) translateX(${fromSide * 28}px) scale(.985)`, clipPath: fromClip, offset: 0 },
+        { opacity: 0.88, filter: "blur(.25px) brightness(.94)", transform: `perspective(1400px) rotateY(${isPrevious ? "3deg" : "-3deg"}) translateX(${fromSide * 5}px) scale(.997)`, clipPath: isPrevious ? "inset(0 30% 0 0)" : "inset(0 0 0 30%)", offset: .58 },
+        { opacity: 1, filter: "none", transform: "perspective(1400px) rotateY(0deg) translateX(0) scale(1)", clipPath: "inset(0)", offset: 1 },
+      ];
+    } else if (mode === "cover") {
+      frames = [
+        { opacity: 0.08, filter: "brightness(.72)", transform: `translateX(${fromSide * 20}px) scale(.992)`, clipPath: fromClip, offset: 0 },
+        { opacity: .92, filter: "brightness(.96)", transform: `translateX(${fromSide * 3}px) scale(.999)`, clipPath: isPrevious ? "inset(0 34% 0 0)" : "inset(0 0 0 34%)", offset: .62 },
+        { opacity: 1, filter: "none", transform: "translateX(0) scale(1)", clipPath: "inset(0)", offset: 1 },
+      ];
+    } else {
+      frames = [
+        { opacity: .06, filter: "blur(2px) brightness(.78)", transform: `translateX(${fromSide * 38}px) scale(.988)`, clipPath: "inset(0)", offset: 0 },
+        { opacity: .9, filter: "blur(.3px) brightness(.97)", transform: `translateX(${fromSide * 5}px) scale(.998)`, clipPath: "inset(0)", offset: .65 },
+        { opacity: 1, filter: "none", transform: "translateX(0) scale(1)", clipPath: "inset(0)", offset: 1 },
+      ];
+    }
+    if (typeof node.animate !== "function") {
+      const first = frames[0];
+      node.style.transition = "none";
+      node.style.opacity = String(first.opacity);
+      node.style.filter = first.filter || "none";
+      node.style.transform = first.transform || "none";
+      node.style.clipPath = first.clipPath || "inset(0)";
+      const raf = window.requestAnimationFrame(() => {
+        node.style.transition = "opacity 620ms cubic-bezier(.18,.72,.16,1), filter 620ms cubic-bezier(.18,.72,.16,1), transform 620ms cubic-bezier(.18,.72,.16,1), clip-path 620ms cubic-bezier(.18,.72,.16,1)";
+        node.style.opacity = "1";
+        node.style.filter = "none";
+        node.style.transform = "none";
+        node.style.clipPath = "inset(0)";
+      });
+      const timer = window.setTimeout(() => {
+        node.style.transition = ""; node.style.opacity = ""; node.style.filter = ""; node.style.transform = ""; node.style.clipPath = "";
+        setPageTurnDirection(""); pageTurnLockRef.current = false;
+      }, 620);
+      return () => { window.cancelAnimationFrame(raf); window.clearTimeout(timer); };
+    }
+    const animation = node.animate(frames, { duration: 620, easing: "cubic-bezier(.18,.72,.16,1)", fill: "both" });
+    pageTurnAnimationRef.current = animation;
+    animation.onfinish = () => {
+      if (pageTurnAnimationRef.current !== animation) return;
+      pageTurnAnimationRef.current = null;
+      animation.cancel();
+      node.style.transformOrigin = "center";
+      setPageTurnDirection("");
+      pageTurnLockRef.current = false;
+    };
+    animation.oncancel = () => {
+      if (pageTurnAnimationRef.current === animation) pageTurnAnimationRef.current = null;
+    };
+    return () => {
+      if (pageTurnAnimationRef.current === animation) {
+        animation.cancel();
+        pageTurnAnimationRef.current = null;
+      }
+    };
+  }, [pageTurnDirection, currentPage, pageEffect]);
+
+    const getCurrentVisibleLineIndex = useCallback(() => {
+    const container = readerContentRef.current;
+    if (!container) return 0;
+    const bounds = container.getBoundingClientRect();
+    const visible = [];
+    lineElementRefs.current.forEach((element, index) => {
+      if (!element?.isConnected) return;
+      const rect = element.getBoundingClientRect();
+      if (rect.bottom > bounds.top + 2 && rect.top < bounds.bottom - 2 && rect.right > bounds.left + 2 && rect.left < bounds.right - 2) visible.push({ index, top: rect.top, left: rect.left });
+    });
+    visible.sort((a, b) => a.top - b.top || a.left - b.left);
+    if (visible.length) return visible[0].index;
+    const currentItems = pageLayouts[currentPage] || [];
+    const firstLine = currentItems.map((itemIndex) => pageContentItems[itemIndex]).find((item) => item?.kind === "line" && item.line?.type === "line");
+    return firstLine?.lineIndex ?? lines.findIndex((line) => line.type === "line");
+  }, [lines, pageLayouts, currentPage, pageContentItems]);
+
+    const handlePageTouchStart = useCallback((event) => {
+    if (readingMode !== "page" || !event.touches?.length) return;
+    touchStartRef.current = { x: event.touches[0].clientX, y: event.touches[0].clientY };
+  }, [readingMode]);
+  const handlePageTouchEnd = useCallback((event) => {
+    if (readingMode !== "page" || !touchStartRef.current || !event.changedTouches?.length) return;
+    const start = touchStartRef.current;
+    const end = event.changedTouches[0];
+    const dx = end.clientX - start.x;
+    const dy = end.clientY - start.y;
+    touchStartRef.current = null;
+    if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.25) turnPage(dx < 0 ? 1 : -1);
+  }, [readingMode, turnPage]);
+
+  useEffect(() => {
+    if (!pendingSearchJump || contentLoading || selectedStoryId !== pendingSearchJump.storyId || selectedEpisodeId !== pendingSearchJump.episodeId || !lines.length) return undefined;
+    let frame = 0;
+    frame = requestAnimationFrame(() => {
+      const matchingLineIndexes = lines.map((line, index) => ({ line, index })).filter(({ line }) => (line.type === "line" && String(line.groupId) === String(pendingSearchJump.groupId) && line.speaker === pendingSearchJump.speaker && line.text === pendingSearchJump.text) || (line.type === "branchStart" && String(line.optionGroupId) === String(pendingSearchJump.groupId) && line.optionSpeaker === pendingSearchJump.speaker && line.optionText === pendingSearchJump.text)).map(({ index }) => index);
+      const lineIndex = matchingLineIndexes[pendingSearchJump.matchOccurrence || 0] ?? matchingLineIndexes[0] ?? -1;
+      const lineElement = lineElementRefs.current.get(lineIndex);
+      const container = readerContentRef.current;
+      if (container) {
+        if (readingMode === "page") {
+          const itemIndex = pageContentItems.findIndex((item) => item.kind === "line" && item.lineIndex === lineIndex);
+          const targetPage = pageLayouts.findIndex((page) => page.includes(itemIndex));
+          if (targetPage >= 0) goToPage(targetPage);
+        } else if (lineElement) lineElement.scrollIntoView({ block: "center", behavior: "smooth" });
+      }
+      setPendingSearchJump(null);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [pendingSearchJump, contentLoading, selectedStoryId, selectedEpisodeId, lines, readingMode, pageContentItems, pageLayouts, goToPage]);
+
+  const playVoice = useCallback((line, key, fromAutoPlay = false) => {
+    const audio = voiceAudioRef.current;
+    const url = getLineVoiceUrl(line);
+    if (!fromAutoPlay) {
+      autoPlayActiveRef.current = false;
+      autoPlayQueueRef.current = [];
+      autoPlayIndexRef.current = -1;
+      setAutoPlay(false);
+    }
+    if (!audio || !url) { notifyVoiceError(); return; }
+    const targetUrl = new URL(url, window.location.href).href;
+    if (voiceAudioKeyRef.current === key && audio.src === targetUrl && !audio.paused) {
+      audio.pause();
+      return;
+    }
+    if (voiceAudioKeyRef.current !== key || audio.src !== targetUrl) {
+      audio.pause();
+      audio.src = targetUrl;
+      audio.load();
+      audio.currentTime = 0;
+      voiceAudioKeyRef.current = key;
+      setAudioProgress(0);
+      setAudioDuration(0);
+    }
+    setPlayingVoiceKey(key);
+    const result = audio.play();
+    if (result && typeof result.catch === "function") result.catch((error) => {
+      console.warn("[剧情阅读器] 语音播放失败：", error);
+      setAudioPaused(true);
+      notifyVoiceError();
+      if (fromAutoPlay) {
+        autoPlayActiveRef.current = false;
+        autoPlayQueueRef.current = [];
+        autoPlayIndexRef.current = -1;
+        setAutoPlay(false);
+        setPlayingVoiceKey("");
+      }
+    });
+  }, [getLineVoiceUrl, notifyVoiceError]);
+
+  const startAutoPlayFromIndex = useCallback((startIndex) => {
+    const audio = voiceAudioRef.current;
+    const start = Math.max(0, Number(startIndex) || 0);
+    const queue = lines.map((line, index) => ({ line, index, key: `${line.groupId || "story"}-${index}`, url: getLineVoiceUrl(line) }))
+      .filter((item) => item.index >= start && item.line.type === "line" && item.line.autoPlayEligible !== false && item.url)
+      .map((item) => ({ ...item, url: new URL(item.url, window.location.href).href }));
+    if (!queue.length || !audio) { return false; }
+    audio.pause();
+    audio.currentTime = 0;
+    autoPlayQueueRef.current = queue;
+    autoPlayIndexRef.current = 0;
+    autoPlayActiveRef.current = true;
+    setAutoPlay(true);
+    setAudioProgress(0);
+    setAudioDuration(0);
+    playVoice(queue[0].line, queue[0].key, true);
+    return true;
+  }, [lines, getLineVoiceUrl, playVoice]);
+  const startAutoPlayFromCurrentPage = useCallback(() => {
+    const startIndex = getCurrentVisibleLineIndex();
+    startAutoPlayFromIndex(startIndex < 0 ? 0 : startIndex);
+  }, [getCurrentVisibleLineIndex, startAutoPlayFromIndex]);
+  const toggleAutoPlay = useCallback(() => {
+    const audio = voiceAudioRef.current;
+    if (autoPlayActiveRef.current) {
+      autoPlayActiveRef.current = false;
+      autoPlayQueueRef.current = [];
+      autoPlayIndexRef.current = -1;
+      if (audio) { audio.pause(); audio.currentTime = 0; }
+      voiceAudioKeyRef.current = "";
+      setPlayingVoiceKey("");
+      setAudioProgress(0);
+      setAudioDuration(0);
+      setAutoPlay(false);
+      setAudioPaused(true);
+      return;
+    }
+    startAutoPlayFromCurrentPage();
+  }, [startAutoPlayFromCurrentPage]);
+  const toggleAudioPause = useCallback(() => {
+    const audio = voiceAudioRef.current;
+    if (!audio || !playingVoiceKey) return;
+    if (audio.paused) {
+      const result = audio.play();
+      if (result && typeof result.catch === "function") result.catch(() => notifyVoiceError());
+    } else audio.pause();
+  }, [playingVoiceKey, notifyVoiceError]);
+  const seekAudio = useCallback((value) => {
+    const audio = voiceAudioRef.current;
+    const next = Math.max(0, Math.min(audioDuration || 0, Number(value) || 0));
+    setAudioProgress(next);
+    if (audio && Number.isFinite(next)) audio.currentTime = next;
+  }, [audioDuration]);
+  const formatTime = (value) => {
+    const seconds = Math.max(0, Math.floor(Number(value) || 0));
+    return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+  };
+
+  const chooseCategory = (next) => {
+    persistCurrentProgress();
+    setCategory(next);
+    setSelectedStoryId("");
+    setSelectedEpisodeId("");
+    setExpandedCatalogGroups(new Set());
+    setExpandedCatalogChapters(new Set());
+    setActivePanel("catalog");
+    setSearch("");
+  };
+  const changeEpisode = (delta) => {
+    if (!selectedStory || !selectedEpisode) return;
+    const index = selectedStory.episodes.findIndex((episode) => episode.id === selectedEpisode.id);
+    const next = Math.max(0, Math.min(selectedStory.episodes.length - 1, index + delta));
+    if (next !== index) { persistCurrentProgress(); setSelectedEpisodeId(selectedStory.episodes[next].id); }
+  };
+  const searchUi = SEARCH_LABELS[language] || SEARCH_LABELS.cn;
+  const { textQuery, textSearchResults, textSearchLoading, textSearchError, searchSort, setSearchSort, searchTab, runTextSearch, changeSearchScope, handleTextQueryChange, clearTextQuery, groupedTextSearchResults } = useStorySearch({ catalog, selectedStory, selectedEpisode, language, characterNames, labels, userName, searchUi });
+  const openTextSearch = () => { setActivePanel("search"); changeSearchScope("full"); window.setTimeout(() => document.getElementById("reader-full-search")?.focus(), 90); };
+  const jumpToSearchResult = (result) => {
+    persistCurrentProgress();
+    setPendingSearchJump({ storyId: result.storyId, episodeId: result.episodeId, groupId: result.groupId, speaker: result.speaker, text: result.text, matchOccurrence: result.matchOccurrence });
+    setSelectedStoryId(result.storyId);
+    setSelectedEpisodeId(result.episodeId);
+    setControlsVisible(false);
+    setActivePanel("");
+  };
+  const handleReaderBackgroundClick = (event) => {
+    const target = event.target instanceof Element ? event.target : null;
+    if (!target || target.closest('button, input, select, textarea, a, [role="button"], .reader-bottom-sheet')) return;
+    const textBlock = target.closest('.reader-chapter-heading, .reader-dialogue-line, .reader-branch-heading, .reader-group-divider');
+    if (textBlock && isPointOverRenderedText(textBlock, event.clientX, event.clientY)) return;
+    setControlsVisible((visible) => !visible);
+  };
+
+  useEffect(() => () => {
+    if (pageTurnTimerRef.current) window.clearTimeout(pageTurnTimerRef.current);
+    pageTurnLockRef.current = false;
+    if (noticeTimerRef.current) window.clearTimeout(noticeTimerRef.current);
+  }, []);
+  const choosePageEffect = (effect) => { setPageEffect(effect); setReadingMode(effect === "vertical" ? "scroll" : "page"); };
+  const renderStoryLine = (line, index, measure = false) => {
+    if (line.type === "divider") return <div className="reader-group-divider" key={`divider-${line.groupId}-${index}`}><span>{line.label}</span></div>;
+    if (line.type === "branchStart") return <div ref={measure ? undefined : (element) => { if (element) lineElementRefs.current.set(index, element); else lineElementRefs.current.delete(index); }} className="reader-branch-heading" data-line-index={index} key={`branch-start-${line.branchCluster}-${line.selectionGroup}`}><span>{line.label}</span></div>;
+    if (line.type === "branchEnd") return <div className="reader-branch-end" key={`branch-end-${line.branchCluster}-${line.selectionGroup}`} />;
+    const voiceKey = `${line.groupId || "story"}-${index}`;
+    const voiceUrl = getLineVoiceUrl(line);
+    const hasVoice = Boolean(line.voiceUrls && Object.values(line.voiceUrls).some(Boolean));
+    const actualVoiceLanguage = line.voiceUrls?.[voiceLanguage] ? voiceLanguage : line.voiceUrls?.jp ? "jp" : voiceLanguage;
+    const isCurrentVoice = !measure && playingVoiceKey === voiceKey;
+    const isPlaying = isCurrentVoice && !audioPaused;
+    return <p ref={measure ? undefined : (element) => { if (element) lineElementRefs.current.set(index, element); else lineElementRefs.current.delete(index); }} className={`reader-dialogue-line ${isCurrentVoice ? "is-voice-current" : ""}`} key={`line-${index}`} data-line-index={index} style={{ fontSize: `${fontSize * uiScale}px`, lineHeight: lineSpacing }}><strong>{line.speaker}:</strong><span className="reader-dialogue-text">{line.text}</span>{hasVoice && <button type="button" className={`reader-voice-button ${isPlaying ? "is-playing" : ""} ${isCurrentVoice ? "is-current" : ""}`} onClick={measure ? undefined : () => playVoice(line, voiceKey)} disabled={measure || !voiceUrl} tabIndex={measure ? -1 : undefined} title={voiceUrl ? `${t.voice} · ${t[`voice${actualVoiceLanguage[0].toUpperCase()}${actualVoiceLanguage.slice(1)}`] || actualVoiceLanguage.toUpperCase()}` : t.voiceUnavailable} aria-label={isPlaying ? t.pauseVoice : t.playVoice}>{isPlaying ? <Pause size={14} /> : <PlayCircle size={15} />}</button>}</p>;
+  };
+  const renderPageItem = (item, measure = false) => {
+    if (!item) return null;
+    let content = null;
+    if (item.kind === "heading") content = <div className="reader-chapter-heading"><span>{selectedStory.title}</span><h2>{selectedEpisode.title}</h2>{selectedEpisode.description && <p>{selectedEpisode.description}</p>}</div>;
+    else if (item.kind === "state") content = <div className={`reader-state-message ${item.error ? "is-error" : ""}`}>{item.text}</div>;
+    else if (item.kind === "line") content = renderStoryLine(item.line, item.lineIndex, measure);
+    return <div className="reader-page-item" data-page-item-index={item.key} key={item.key}>{content}</div>;
+  };
+  const selectedIndex = selectedStory?.episodes.findIndex((episode) => episode.id === selectedEpisode?.id) ?? -1;
+  const canAutoPlay = lines.some((line) => line.type === "line" && line.autoPlayEligible !== false && getLineVoiceUrl(line));
+  const currentAutoPlayItem = autoPlayQueueRef.current[autoPlayIndexRef.current] || null;
+  const progressPercent = audioDuration > 0 ? Math.min(100, Math.max(0, audioProgress / audioDuration * 100)) : 0;
+  const ui = READER_UI[language] || READER_UI.cn;
+  const updateReaderProgress = useCallback((event) => {
+    const element = event?.currentTarget || readerContentRef.current;
+    if (!element) return;
+    if (readingMode === "page") {
+      setReaderProgress(pageLayouts.length > 1 ? currentPage / (pageLayouts.length - 1) * 100 : 0);
+      return;
+    }
+    const max = element.scrollHeight - element.clientHeight;
+    setReaderProgress(max > 0 ? Math.max(0, Math.min(100, element.scrollTop / max * 100)) : 0);
+  }, [readingMode, pageLayouts.length, currentPage]);
+  const seekReaderProgress = useCallback((value) => {
+    const element = readerContentRef.current;
+    if (!element) return;
+    const ratio = Math.max(0, Math.min(100, Number(value) || 0)) / 100;
+    if (readingMode === "page") goToPage(Math.round(ratio * Math.max(0, pageLayouts.length - 1)));
+    else {
+      element.scrollTo({ top: ratio * Math.max(0, element.scrollHeight - element.clientHeight), behavior: "auto" });
+      setReaderProgress(ratio * 100);
+    }
+  }, [readingMode, pageLayouts.length, goToPage]);
+
+    const openCatalog = () => setActivePanel("catalog");
+  const toggleDayTheme = () => setTheme((current) => current === "dark" || current === "midnight" || current === "charcoal" ? "paper" : "dark");
+
+  const floatingControlsVisible = controlsVisible || Boolean(activePanel);
+  return <div className={`portable-reader theme-${theme}`} data-wallpaper={backgroundStyle} style={{ "--reader-brightness": brightness / 100, "--reader-ui-scale": uiScale }}>
+    <header className="reader-topbar">
+      <div className="reader-top-title">
+        <strong><MarqueeText>{selectedEpisode?.title || selectedStory?.title || t.title}</MarqueeText></strong>
+      </div>
+      <div className="reader-top-actions">
+        <button type="button" onClick={() => showNotice(ui.commentsPending)} aria-label={ui.comments} title={ui.commentsPending}><MessageCircle size={22} /></button>
+        <button type="button" onClick={openTextSearch} aria-label={ui.search} title={ui.search}><Search size={23} /></button>
+      </div>
+    </header>
+    {noticeMessage && <div className="reader-toast" role="status">{noticeMessage}</div>}
+
+    <main className="reader-main" onClick={handleReaderBackgroundClick}>
+      <section className="reader-reading-area">
+        {catalogLoading && <div className="reader-empty-state"><BookOpen size={42} /><p>{t.loading}</p></div>}
+        {!catalogLoading && catalogError && <div className="reader-empty-state is-error"><BookOpen size={42} /><p>{catalogError}</p><small>{t.scriptError}</small></div>}
+        {!catalogLoading && !catalogError && !selectedStory && <div className="reader-empty-state"><BookOpen size={42} /><p>{t.selectStory}</p><button type="button" className="reader-empty-action" onClick={openCatalog}>{ui.directory}</button></div>}
+        {!catalogLoading && !catalogError && selectedStory && <>
+          <article className={`reader-book-page ${readingMode === "page" ? "is-page-mode" : "is-scroll-mode"} effect-${pageEffect} font-${fontFamily}`} ref={readerContentRef} data-reading-mode={readingMode} tabIndex={0} onScroll={updateReaderProgress} onTouchStart={handlePageTouchStart} onTouchEnd={handlePageTouchEnd} onWheel={(event) => { if (readingMode !== "page") return; const delta = Math.abs(event.deltaY) > Math.abs(event.deltaX) ? event.deltaY : event.deltaX; if (Math.abs(delta) < 8) return; event.preventDefault(); const now = Date.now(); if (now - pageWheelLockRef.current < 900 || pageTurnLockRef.current) return; pageWheelLockRef.current = now; turnPage(delta > 0 ? 1 : -1); }} onKeyDown={(event) => { if (readingMode === "page" && ["ArrowLeft", "ArrowRight", "PageUp", "PageDown", " "].includes(event.key)) { event.preventDefault(); turnPage(["ArrowLeft", "PageUp"].includes(event.key) ? -1 : 1); } }}>
+            {readingMode === "page" ? <div ref={pageSheetRef} key={`reader-page-${currentPage}`} data-active-page={currentPage + 1} className={`reader-page-sheet effect-${pageEffect} ${pageTurnDirection ? `page-turn-${pageTurnDirection}` : ""}`}>
+              <div className="reader-page-items">{(pageLayouts[currentPage] || []).map((itemIndex) => renderPageItem(pageContentItems[itemIndex], false))}</div>
+            </div> : <>
+              {selectedEpisode && <div className="reader-chapter-heading"><span>{selectedStory.title}</span><h2>{selectedEpisode.title}</h2>{selectedEpisode.description && <p>{selectedEpisode.description}</p>}</div>}
+              {contentLoading && <div className="reader-state-message">{t.loadingText}</div>}
+              {contentError && <div className="reader-state-message is-error">{contentError}</div>}
+              {!contentLoading && !contentError && lines.length === 0 && <div className="reader-state-message">{t.noText}</div>}
+              {!contentLoading && !contentError && lines.map((line, index) => renderStoryLine(line, index, false))}
+            </>}
+          </article>
+          <button type="button" className={`reader-listen-fab ${autoPlay ? "is-active" : ""}`} onClick={toggleAutoPlay} disabled={!canAutoPlay && !autoPlay} aria-label={autoPlay ? t.stopAutoPlay : ui.listen} title={autoPlay ? t.stopAutoPlay : ui.listen}>{autoPlay ? <Pause size={22} /> : <Headphones size={25} />}<span>{ui.listen}</span></button>
+        </>}
+      </section>
+    </main>
+    {readingMode === "page" && selectedStory && <div className={`reader-page-measure font-${fontFamily}`} ref={readerMeasureRef} aria-hidden="true" inert="" style={{ fontSize: `${fontSize * uiScale}px`, lineHeight: lineSpacing }}><div className="reader-page-sheet reader-page-measure-sheet"><div className="reader-page-items">{pageContentItems.map((item) => renderPageItem(item, true))}</div></div></div>}
+
+    <div className={`reader-floating-controls ${floatingControlsVisible ? "is-visible" : ""}`} aria-hidden={!floatingControlsVisible} inert={!floatingControlsVisible ? "" : undefined}>
+      {autoPlay && <section className="reader-autoplay-dock" aria-label={t.autoPlay}>
+        <div className="reader-autoplay-progress-row">
+          <span className="reader-autoplay-progress-label">{t.progress}</span>
+          <input className="reader-autoplay-progress" type="range" min="0" max={Math.max(audioDuration, 0.1)} step="0.1" value={Math.min(audioProgress, audioDuration || 0)} onChange={(event) => seekAudio(event.target.value)} disabled={!audioDuration} style={{ "--reader-progress": `${progressPercent}%` }} aria-label={t.progress} />
+          <span className="reader-autoplay-time">{formatTime(audioProgress)} / {formatTime(audioDuration)}</span>
+        </div>
+        <div className="reader-autoplay-controls">
+          <div className="reader-autoplay-now"><span className="reader-autoplay-pulse" /><div><small>{t.nowPlaying}</small><strong>{currentAutoPlayItem?.line?.speaker || t.emptyValue}: {currentAutoPlayItem?.line?.text || t.emptyValue}</strong></div></div>
+          <div className="reader-autoplay-actions">
+            <button className="reader-autoplay-locate" type="button" onClick={jumpToCurrentVoice} disabled={!playingVoiceKey} aria-label={t.jumpToVoice} title={t.jumpToVoice}><LocateFixed size={16} /><span>{ui.locateVoice}</span></button>
+            <button className="reader-autoplay-pause" type="button" onClick={toggleAudioPause} disabled={!playingVoiceKey}>{audioPaused ? <PlayCircle size={18} /> : <Pause size={18} />}<span>{audioPaused ? t.resume : t.pause}</span></button>
+            <button className="reader-autoplay-restart" type="button" onClick={startAutoPlayFromCurrentPage}><RotateCcw size={16} /><span>{t.fromCurrentPage}</span></button>
+          </div>
+        </div>
+      </section>}
+      <footer className="reader-bottom-area">
+        <div className="reader-chapter-progress-row">
+          <button type="button" onClick={() => changeEpisode(-1)} disabled={!selectedStory || selectedIndex <= 0}>{t.previous}</button>
+          <input type="range" min="0" max="100" step="0.1" value={readerProgress} onChange={(event) => seekReaderProgress(event.target.value)} aria-label={ui.readProgress} style={{ "--reader-progress": `${readerProgress}%` }} />
+          <button type="button" onClick={() => changeEpisode(1)} disabled={!selectedStory || selectedIndex >= (selectedStory?.episodes.length || 0) - 1}>{t.next}</button>
+        </div>
+      </footer>
+      <nav className="reader-bottom-nav" aria-label={ui.navigation}>
+        <button type="button" className={activePanel === "catalog" ? "is-active" : ""} onClick={() => setActivePanel((current) => current === "catalog" ? "" : "catalog")} aria-pressed={activePanel === "catalog"}><List size={23} /><span>{ui.directory}</span></button>
+        <button type="button" onClick={toggleDayTheme}><Sun size={25} /><span>{ui.day}</span></button>
+        <button type="button" className={activePanel === "settings" ? "is-active" : ""} onClick={() => setActivePanel((current) => current === "settings" ? "" : "settings")} aria-pressed={activePanel === "settings"}><Settings2 size={23} /><span>{ui.settings}</span></button>
+      </nav>
+    </div>
+
+    {activePanel && <button type="button" className="reader-panel-backdrop" aria-label={ui.close} onClick={() => setActivePanel("")} />}
+
+    {activePanel === "search" && <ReaderSearchPanel t={t} ui={ui} language={language} searchUi={searchUi} textQuery={textQuery} onQueryChange={handleTextQueryChange} onClearQuery={clearTextQuery} onSearch={runTextSearch} searchTab={searchTab} onScopeChange={changeSearchScope} searchSort={searchSort} onSortChange={setSearchSort} loading={textSearchLoading} error={textSearchError} results={textSearchResults} groupedResults={groupedTextSearchResults} selectedStory={selectedStory} selectedEpisode={selectedEpisode} onResultSelect={jumpToSearchResult} onClose={() => setActivePanel("")} />}
+
+    {activePanel === "catalog" && <ReaderCatalogPanel t={t} ui={ui} language={language} category={category} onCategoryChange={chooseCategory} search={search} onSearchChange={setSearch} catalogLoading={catalogLoading} catalogError={catalogError} catalogGroups={catalogGroups} expandedCatalogGroups={expandedCatalogGroups} setExpandedCatalogGroups={setExpandedCatalogGroups} expandedCatalogChapters={expandedCatalogChapters} setExpandedCatalogChapters={setExpandedCatalogChapters} selectedStoryId={selectedStoryId} selectedEpisodeId={selectedEpisodeId} onSelectEpisode={(storyId, episodeId) => { persistCurrentProgress(); setSelectedStoryId(storyId); setSelectedEpisodeId(episodeId); setActivePanel(""); }} />}
+
+    {activePanel === "settings" && <ReaderSettingsPanel t={t} ui={ui} language={language} onLanguageChange={onLanguageChange} voiceLanguage={voiceLanguage} setVoiceLanguage={setVoiceLanguage} brightness={brightness} setBrightness={setBrightness} setTheme={setTheme} fontSize={fontSize} updateFontSize={updateFontSize} fontFamily={fontFamily} setFontFamily={setFontFamily} theme={theme} backgroundStyle={backgroundStyle} setBackgroundStyle={setBackgroundStyle} pageEffect={pageEffect} choosePageEffect={choosePageEffect} lineSpacing={lineSpacing} setLineSpacing={setLineSpacing} autoPlay={autoPlay} toggleAutoPlay={toggleAutoPlay} onClose={() => setActivePanel("")} />}
+
+  </div>;
+}
