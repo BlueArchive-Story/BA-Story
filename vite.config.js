@@ -105,7 +105,9 @@ function privateAuthAssets() {
 }
 
 export default defineConfig(() => ({
-  base: './',
+  // 站点部署在域名根目录，路由使用 /read 与 /docs；必须使用根绝对路径，
+  // 否则相对 base 在 /read/ 等路径下会将 CSS、JS、loading 图片解析到 /read/assets。
+  base: '/',
   plugins: [
     react(),
     vue(),

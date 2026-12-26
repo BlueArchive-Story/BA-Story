@@ -241,7 +241,7 @@
           worker.addEventListener("statechange", onState);
         });
         try {
-          const registration = await navigator.serviceWorker.register("./sw.js", { scope: "./", updateViaCache: "none" });
+          const registration = await navigator.serviceWorker.register(new URL("/sw.js", location.origin), { scope: "/", updateViaCache: "none" });
           const installingWorker = registration.installing;
           if (installingWorker && !(await waitForActivation(installingWorker))) return false;
           await Promise.race([navigator.serviceWorker.ready, new Promise((_, reject) => setTimeout(() => reject(new Error("Service Worker 启动超时")), 8000))]);
@@ -255,11 +255,11 @@
         }
       })();
     </script>
-    <link rel="icon" href="./favicon.ico" />
+    <link rel="icon" href="/favicon.ico" />
   </head>
   <body>
     <noscript><div style="min-height:100vh;display:grid;place-items:center;padding:24px;box-sizing:border-box;background:#eef7fc;color:#344f7e;font:600 15px/1.7 sans-serif;text-align:center">此页面需要启用 JavaScript 才能运行。请在浏览器设置中启用 JavaScript 后刷新页面。</div></noscript>
     <div id="root"><div id="ba-bootstrap-placeholder" style="min-height:100vh;display:grid;place-items:center;padding:24px;box-sizing:border-box;background:#fff;color:#344f7e;font:600 14px/1.6 -apple-system,BlinkMacSystemFont,sans-serif;text-align:center">正在启动剧情站…<br><span style="font-size:12px;font-weight:400;color:#718096">Loading…</span></div></div>
-    <script type="module" src="./bootstrap.js"></script>
+    <script type="module" src="/bootstrap.js"></script>
   </body>
 </html>
