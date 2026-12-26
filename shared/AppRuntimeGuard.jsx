@@ -1,8 +1,8 @@
-import React, { useEffect } from "react";
+import React, { useLayoutEffect } from "react";
 
 /** 在 React 首次提交后通知独立启动监控：入口模块已成功执行。 */
 export function StartupReadySignal() {
-  useEffect(() => { window.__BA_STORY_DIAGNOSTICS__?.markAppReady?.(); }, []);
+  useLayoutEffect(() => { window.__BA_STORY_DIAGNOSTICS__?.markAppReady?.(); }, []);
   return null;
 }
 

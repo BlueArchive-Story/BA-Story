@@ -3,23 +3,34 @@ import { parseStoryUnit } from "./storyTextParser.js";
 
 export function makeEpisodeSelectionKey(storyId, episodeId) { return `${String(storyId)}\u0000${String(episodeId)}`; }
 
-function parseEpisodeText({ episode, language, characterNames, labels, userName }) {
+export function formatSpeakerParagraphs(lines, labels = {}) {
   const paragraphs = [];
+  let previousSpeaker = "";
+  const nonCharacterSpeakers = new Set([labels?.narrator, labels?.title, labels?.place].filter(Boolean).map((name) => String(name).trim()));
+  for (const line of lines || []) {
+    const body = String(line?.text || "").trim();
+    if (!body || !["line", "option"].includes(line.type)) { previousSpeaker = ""; continue; }
+    if (line.type === "option") { paragraphs.push(`【${body}】`); previousSpeaker = ""; continue; }
+    const speaker = String(line.speaker || "").trim();
+    if (!speaker || nonCharacterSpeakers.has(speaker)) {
+      paragraphs.push(body);
+      previousSpeaker = "";
+      continue;
+    }
+    paragraphs.push(`${speaker === previousSpeaker ? "" : `${speaker}:`}${body}`);
+    previousSpeaker = speaker;
+  }
+  return paragraphs.join("\n\n");
+}
+
+function parseEpisodeText({ episode, language, characterNames, labels, userName }) {
+  const lines = [];
   for (const groupId of episode?.groupIds || []) {
     const data = getScenarioScriptData(groupId);
     if (!Array.isArray(data?.content)) continue;
-    for (const unit of data.content) {
-      const parsedLines = parseStoryUnit(unit, { language, characterNames, labels, userName });
-      for (const line of parsedLines) {
-        if (!line?.text || !["line", "option"].includes(line.type)) continue;
-        const speaker = String(line.speaker || "").trim();
-        const skipSpeaker = [labels?.narrator, labels?.title, labels?.place].filter(Boolean).includes(speaker);
-        const text = line.type === "option" ? `【${line.text}】` : (!skipSpeaker && speaker ? `${speaker}：${line.text}` : line.text);
-        if (text.trim()) paragraphs.push(text.trim());
-      }
-    }
+    for (const unit of data.content) lines.push(...parseStoryUnit(unit, { language, characterNames, labels, userName }));
   }
-  return paragraphs.join("\n\n");
+  return formatSpeakerParagraphs(lines, labels);
 }
 
 export function buildNovelText({ selectedEpisodes, language = "cn", characterNames, labels, userName = "sensei", preface = "" }) {
