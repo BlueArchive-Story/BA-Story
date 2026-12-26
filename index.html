@@ -2,7 +2,7 @@
 <html lang="ja">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#b8dce7" />
     <meta name="description" content="蔚蓝档案剧情阅读与回顾站。" />
     <meta property="og:type" content="website" />
@@ -12,6 +12,158 @@
     <title>蔚蓝档案剧情站</title>
     <script>
       if (["/docs/", "/read/"].includes(location.pathname)) history.replaceState(null, "", `${location.pathname.slice(0, -1)}${location.search}${location.hash}`);
+    </script>
+    <script>
+      (() => {
+        const startedAt = Date.now();
+        const errors = [];
+        const boot = { phase: "HTML 初始化", ready: false, code: "BA-BOOT-001" };
+        let overlay = null;
+        let titleNode = null;
+        let messageNode = null;
+        let detailNode = null;
+        let copyButton = null;
+        let watchdog = 0;
+        const describe = value => {
+          if (value instanceof Error) return `${value.name}: ${value.message || "（无错误消息）"}`;
+          if (typeof value === "string") return value;
+          try { return JSON.stringify(value, (key, item) => item instanceof Error ? { name: item.name, message: item.message, stack: item.stack } : item, 2) || String(value); }
+          catch { return String(value); }
+        };
+        const getReport = () => {
+          const environment = [
+            `诊断编号：${boot.code}`,
+            `发生时间：${new Date().toISOString()}`,
+            `页面地址：${location.href}`,
+            `页面路径：${location.pathname}`,
+            `启动阶段：${boot.phase}`,
+            `启动耗时：${((Date.now() - startedAt) / 1000).toFixed(1)} 秒`,
+            `网络状态：${navigator.onLine ? "online" : "offline"}`,
+            `安全上下文：${window.isSecureContext ? "是" : "否"}`,
+            `Service Worker：${(navigator.serviceWorker && navigator.serviceWorker.controller) ? "已接管" : "未接管"}`,
+            `语言：${navigator.language || "unknown"}`,
+            `视口：${window.innerWidth} × ${window.innerHeight}，DPR ${window.devicePixelRatio || 1}`,
+            `浏览器 UA：${navigator.userAgent || "unknown"}`,
+            "",
+            "异常记录：",
+            ...errors.map((item, index) => [
+              `\n[${index + 1}] ${item.time} | ${item.title}`,
+              `消息：${item.message}`,
+              item.source ? `来源：${item.source}` : "",
+              item.stack ? `堆栈：\n${item.stack}` : "",
+              item.meta ? `附加信息：${item.meta}` : ""
+            ].filter(Boolean).join("\n"))
+          ];
+          return environment.join("\n");
+        };
+        const createOverlay = () => {
+          if (overlay) return;
+          overlay = document.createElement("div");
+          overlay.setAttribute("role", "alertdialog");
+          overlay.setAttribute("aria-modal", "true");
+          overlay.setAttribute("aria-labelledby", "ba-diagnostic-title");
+          Object.assign(overlay.style, { position: "fixed", inset: "0", zIndex: "2147483647", display: "grid", placeItems: "center", overflowY: "auto", padding: "max(18px, env(safe-area-inset-top)) 18px max(18px, env(safe-area-inset-bottom))", boxSizing: "border-box", background: "rgba(8, 19, 36, .88)", fontFamily: "-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif", color: "#23364f" });
+          const panel = document.createElement("section");
+          Object.assign(panel.style, { width: "min(720px, 100%)", maxHeight: "100%", overflowY: "auto", boxSizing: "border-box", padding: "24px", border: "1px solid rgba(120, 174, 214, .65)", borderRadius: "14px", background: "linear-gradient(145deg,#f8fcff,#eaf4fb)", boxShadow: "0 24px 80px rgba(0,0,0,.42)" });
+          const eyebrow = document.createElement("div");
+          eyebrow.textContent = "BA STORY · STARTUP DIAGNOSTICS";
+          Object.assign(eyebrow.style, { marginBottom: "9px", color: "#6686a8", fontSize: "11px", fontWeight: "700", letterSpacing: ".12em" });
+          titleNode = document.createElement("h1");
+          titleNode.id = "ba-diagnostic-title";
+          titleNode.textContent = "检测到页面加载异常";
+          Object.assign(titleNode.style, { margin: "0 0 10px", color: "#203d61", fontSize: "22px", lineHeight: 1.35 });
+          messageNode = document.createElement("p");
+          Object.assign(messageNode.style, { margin: "0 0 16px", color: "#405a76", fontSize: "14px", lineHeight: 1.65, overflowWrap: "anywhere" });
+          const details = document.createElement("details");
+          details.open = true;
+          Object.assign(details.style, { margin: "0 0 18px", padding: "12px", border: "1px solid #c8dceb", borderRadius: "9px", background: "rgba(255,255,255,.76)" });
+          const summary = document.createElement("summary");
+          summary.textContent = "展开诊断详情（可复制给开发者）";
+          Object.assign(summary.style, { cursor: "pointer", color: "#315c88", fontSize: "13px", fontWeight: "650" });
+          detailNode = document.createElement("pre");
+          Object.assign(detailNode.style, { maxHeight: "34vh", overflow: "auto", margin: "10px 0 0", whiteSpace: "pre-wrap", overflowWrap: "anywhere", color: "#334b64", font: "12px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace" });
+          details.append(summary, detailNode);
+          const note = document.createElement("p");
+          note.textContent = "请先复制诊断信息，再刷新页面。诊断信息只会在点击复制按钮后写入剪贴板。";
+          Object.assign(note.style, { margin: "0 0 16px", color: "#6b7f93", fontSize: "12px", lineHeight: 1.6 });
+          const actions = document.createElement("div");
+          Object.assign(actions.style, { display: "flex", flexWrap: "wrap", justifyContent: "flex-end", gap: "10px" });
+          copyButton = document.createElement("button");
+          copyButton.type = "button";
+          copyButton.textContent = "复制诊断信息";
+          Object.assign(copyButton.style, { padding: "10px 16px", border: "1px solid #91b5d6", borderRadius: "8px", background: "#fff", color: "#31577e", fontSize: "13px", fontWeight: "650", cursor: "pointer" });
+          copyButton.addEventListener("click", async () => {
+            const report = getReport();
+            try {
+              if (navigator.clipboard && navigator.clipboard.writeText) await navigator.clipboard.writeText(report);
+              else throw new Error("clipboard unavailable");
+              copyButton.textContent = "已复制诊断信息";
+            } catch {
+              const textarea = document.createElement("textarea");
+              textarea.value = report;
+              Object.assign(textarea.style, { position: "fixed", opacity: "0", pointerEvents: "none" });
+              document.body.appendChild(textarea);
+              textarea.select();
+              const copied = document.execCommand && document.execCommand("copy");
+              textarea.remove();
+              copyButton.textContent = copied ? "已复制诊断信息" : "复制失败，请手动选择详情";
+            }
+          });
+          const reloadButton = document.createElement("button");
+          reloadButton.type = "button";
+          reloadButton.textContent = "重新加载页面";
+          Object.assign(reloadButton.style, { padding: "10px 18px", border: "0", borderRadius: "8px", background: "#315f91", color: "#fff", fontSize: "13px", fontWeight: "700", cursor: "pointer" });
+          reloadButton.addEventListener("click", () => location.reload());
+          actions.append(copyButton, reloadButton);
+          panel.append(eyebrow, titleNode, messageNode, details, note, actions);
+          overlay.appendChild(panel);
+          (document.body || document.documentElement).appendChild(overlay);
+        };
+        const showError = (title, error, meta = {}) => {
+          const item = {
+            time: new Date().toISOString(),
+            title: String(title || "页面异常"),
+            message: describe(error),
+            stack: error && error.stack ? String(error.stack) : "",
+            source: String(meta.source || meta.filename || ""),
+            meta: Object.keys(meta).length ? describe(meta) : ""
+          };
+          errors.push(item);
+          console.error(`[${item.title}]`, error, meta);
+          createOverlay();
+          titleNode.textContent = `${item.title} · ${boot.code}`;
+          messageNode.textContent = `${item.message}。页面可能无法正常显示，请复制下方诊断信息后反馈。`;
+          detailNode.textContent = getReport();
+          overlay.style.display = "grid";
+        };
+        const setPhase = phase => { boot.phase = String(phase || "未知阶段").slice(0, 240); };
+        const markAppReady = () => { boot.ready = true; setPhase("React 页面已挂载"); if (watchdog) clearTimeout(watchdog); };
+        window.__BA_STORY_DIAGNOSTICS__ = { setPhase, markAppReady, showError, getReport };
+        window.addEventListener("error", event => {
+          const target = event.target;
+          if (target && target !== window && target.tagName) {
+            if (target.tagName === "SCRIPT") {
+              const source = target.src || target.getAttribute("src") || "未知脚本";
+              try { if (/^https?:/.test(source) && new URL(source, location.href).origin !== location.origin) return; } catch {}
+              showError("页面脚本资源加载失败", new Error(`无法加载脚本：${source}`), { source });
+            } else if (target.tagName === "LINK" && String(target.rel || "").toLowerCase() === "stylesheet") {
+              const source = target.href || target.getAttribute("href") || "未知样式表";
+              showError("页面样式资源加载失败", new Error(`无法加载样式表：${source}`), { source });
+            }
+            return;
+          }
+          if (event.message === "Script error." && !event.filename) return;
+          if (event.filename) {
+            try { if (/^https?:/.test(event.filename) && new URL(event.filename, location.href).origin !== location.origin) return; } catch {}
+          }
+          showError("JavaScript 运行异常", event.error || event.message || "未知运行时错误", { filename: event.filename || "", line: event.lineno || 0, column: event.colno || 0 });
+        }, true);
+        window.addEventListener("unhandledrejection", event => showError("异步任务执行异常（未捕获的 Promise 拒绝）", event.reason || "Promise rejected", { source: "unhandledrejection" }));
+        window.addEventListener("online", () => { if (overlay) messageNode.textContent = "网络连接已恢复；可复制诊断信息后重新加载页面。"; });
+        watchdog = window.setTimeout(() => {
+          if (!boot.ready) showError("页面启动超时", new Error("页面超过 45 秒仍未完成前端入口挂载。可能原因：脚本文件下载失败、模块解析异常、浏览器兼容性问题或主线程长时间阻塞。"), { timeoutMs: 45000, source: "startup-watchdog" });
+        }, 45000);
+      })();
     </script>
     <link rel="preconnect" href="https://webcnstatic.yostar.net" crossorigin />
     <script>
@@ -98,7 +250,8 @@
     <link rel="icon" href="./favicon.ico" />
   </head>
   <body>
-    <div id="root"></div>
+    <noscript><div style="min-height:100vh;display:grid;place-items:center;padding:24px;box-sizing:border-box;background:#eef7fc;color:#344f7e;font:600 15px/1.7 sans-serif;text-align:center">此页面需要启用 JavaScript 才能运行。请在浏览器设置中启用 JavaScript 后刷新页面。</div></noscript>
+    <div id="root"><div style="min-height:100vh;display:grid;place-items:center;padding:24px;box-sizing:border-box;background:#fff;color:#344f7e;font:600 14px/1.6 -apple-system,BlinkMacSystemFont,sans-serif;text-align:center">正在启动剧情站…<br><span style="font-size:12px;font-weight:400;color:#718096">Loading…</span></div></div>
     <script type="module" src="./bootstrap.js"></script>
   </body>
 </html>

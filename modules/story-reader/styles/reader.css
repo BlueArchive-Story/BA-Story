@@ -842,3 +842,52 @@
 
 /* Selection/highlight is paint-only: it must never alter line metrics or neighboring content positions. */
 .reader-book-page ::selection { color: inherit; background: color-mix(in srgb, var(--reader-active) 30%, transparent); text-shadow: none; }
+
+/* Novel export selection and save dialog. */
+.reader-catalog-export-toolbar { display:flex; flex:0 0 auto; align-items:center; gap:8px; min-height:48px; padding:0 clamp(13px,3vw,24px) 9px; border-bottom:1px solid var(--reader-border); }
+.reader-catalog-export-toolbar > div { display:flex; flex:1 1 auto; flex-direction:column; gap:2px; min-width:0; }
+.reader-catalog-export-toolbar > div strong { color:var(--reader-text); font-size:13px; }
+.reader-catalog-export-toolbar > div small { color:var(--reader-muted); font-size:10px; }
+.reader-catalog-export-toolbar > button { flex:0 0 auto; min-height:30px; padding:0 9px; border:1px solid var(--reader-border); border-radius:8px; color:var(--reader-text); background:var(--reader-surface); font-size:10px; font-weight:750; cursor:pointer; }
+.reader-catalog-export-toolbar > button.reader-catalog-export-close { width:30px; padding:0; font-size:21px; line-height:1; }
+.reader-catalog-sheet.is-export-selection .reader-category-tabs { padding-top:9px; }
+.reader-catalog-sheet.is-export-selection .reader-catalog-body { min-height:0; }
+.reader-catalog-episode-large.reader-export-episode { display:grid; grid-template-columns:22px minmax(70px,max-content) minmax(0,1fr); align-items:center; gap:10px; padding-left:clamp(13px,3vw,32px); cursor:pointer; user-select:none; }
+.reader-catalog-episode-large.reader-export-episode > input { position:relative; z-index:2; width:18px; height:18px; margin:0; accent-color:var(--reader-active); cursor:pointer; }
+.reader-catalog-episode-large.reader-export-episode > span { min-width:0; }
+.reader-catalog-episode-large.reader-export-episode > strong { min-width:0; }
+.reader-catalog-episode-large.reader-export-episode.is-selected { color:var(--reader-active); background:color-mix(in srgb,var(--reader-active) 10%,transparent); }
+.reader-catalog-episode-large.reader-main-episode.reader-export-episode { grid-template-columns:20px minmax(64px,max-content) minmax(0,1fr); gap:9px; padding:8px 12px; }
+.reader-catalog-export-footer { display:flex; flex:0 0 auto; align-items:center; justify-content:space-between; gap:12px; min-height:62px; padding:9px clamp(14px,3vw,26px) calc(9px + env(safe-area-inset-bottom)); border-top:1px solid var(--reader-border); background:var(--reader-panel); }
+.reader-catalog-export-footer > span { color:var(--reader-muted); font-size:12px; font-weight:750; }
+.reader-catalog-export-footer > button { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:42px; padding:0 17px; border:0; border-radius:999px; color:#fff; background:var(--reader-active); font-size:12px; font-weight:800; cursor:pointer; }
+.reader-catalog-export-footer > button:disabled { opacity:.38; cursor:not-allowed; }
+.reader-export-dialog-layer { position:fixed; z-index:1001; inset:0; display:grid; place-items:center; padding:20px; }
+.reader-export-dialog-backdrop { position:absolute; inset:0; width:100%; height:100%; border:0; background:rgba(0,0,0,.72); }
+.reader-export-dialog { position:relative; z-index:1; display:flex; flex-direction:column; gap:17px; width:min(520px,100%); max-height:min(88vh,760px); padding:20px; overflow-y:auto; border:1px solid var(--reader-border); border-radius:18px; color:var(--reader-text); background:var(--reader-panel); box-shadow:0 20px 70px rgba(0,0,0,.45); }
+.reader-export-dialog-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.reader-export-dialog-heading > div { display:flex; flex-direction:column; gap:4px; min-width:0; }
+.reader-export-dialog-heading strong { font-size:17px; }
+.reader-export-dialog-heading small { color:var(--reader-muted); font-size:11px; }
+.reader-export-dialog-heading > button { display:grid; flex:0 0 36px; place-items:center; width:36px; height:36px; border:0; border-radius:50%; color:var(--reader-muted); background:var(--reader-surface); cursor:pointer; }
+.reader-export-field { display:flex; flex-direction:column; gap:8px; min-width:0; }
+.reader-export-field > span { color:var(--reader-muted); font-size:12px; font-weight:800; }
+.reader-export-field input,.reader-export-field textarea { width:100%; min-width:0; padding:11px 12px; border:1px solid var(--reader-border); border-radius:10px; color:var(--reader-text); background:var(--reader-bg); font:inherit; font-size:13px; }
+.reader-export-field textarea { min-height:105px; resize:vertical; line-height:1.7; }
+.reader-export-field input:focus,.reader-export-field textarea:focus { outline:2px solid var(--reader-active); outline-offset:1px; }
+.reader-export-field textarea::placeholder { color:var(--reader-muted); }
+.reader-export-error { margin:0; color:#e28d8d; font-size:12px; line-height:1.6; overflow-wrap:anywhere; }
+.reader-export-dialog-actions { display:flex; align-items:center; justify-content:flex-end; gap:9px; padding-top:3px; }
+.reader-export-dialog-actions button { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:42px; padding:0 16px; border:1px solid var(--reader-border); border-radius:999px; color:var(--reader-text); background:var(--reader-surface); font-size:12px; font-weight:800; cursor:pointer; }
+.reader-export-dialog-actions .reader-export-confirm { border-color:transparent; color:#fff; background:var(--reader-active); }
+.reader-export-dialog-actions button:disabled { opacity:.5; cursor:wait; }
+@media (max-width:760px) {
+  .reader-catalog-export-toolbar { flex-wrap:wrap; gap:6px; padding-right:10px; padding-left:13px; }
+  .reader-catalog-export-toolbar > div { flex-basis:100%; padding-bottom:2px; }
+  .reader-catalog-export-toolbar > button { min-height:29px; }
+  .reader-catalog-episode-large.reader-export-episode { grid-template-columns:20px minmax(64px,max-content) minmax(0,1fr); gap:8px; padding:8px 8px 8px 12px; }
+  .reader-catalog-episode-large.reader-main-episode.reader-export-episode { grid-template-columns:20px minmax(62px,max-content) minmax(0,1fr); gap:8px; padding:8px 7px; }
+  .reader-catalog-export-footer { min-height:58px; }
+  .reader-catalog-export-footer > button { min-height:40px; padding:0 13px; font-size:11px; }
+  .reader-export-dialog { gap:14px; padding:17px; border-radius:15px; }
+}

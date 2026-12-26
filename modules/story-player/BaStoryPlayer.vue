@@ -166,7 +166,7 @@ async function updateFullScreenState() {
     playerHeight.value = fittedSize.height;
     try {
       if (screen.orientation?.lock) {
-        const isLandscape = screen.orientation.type?.startsWith("landscape") ?? window.matchMedia("(orientation: landscape)").matches;
+        const isLandscape = screen.orientation?.type?.startsWith("landscape") ?? (typeof window.matchMedia === "function" ? window.matchMedia("(orientation: landscape)").matches : window.innerWidth >= window.innerHeight);
         await screen.orientation.lock(isLandscape ? "portrait" : "landscape");
       }
     } catch (error) { /* 部分浏览器只允许在用户手势中锁定方向 */ }
@@ -209,8 +209,8 @@ async function toggleScreenOrientation() {
     fullScreen.value = true;
     await updateFullScreenState();
   }
-  const orientation = screen.orientation;
-  const isLandscape = orientation?.type?.startsWith("landscape") ?? window.matchMedia("(orientation: landscape)").matches;
+  const orientation = typeof screen !== "undefined" ? screen.orientation : undefined;
+  const isLandscape = orientation?.type?.startsWith("landscape") ?? (typeof window.matchMedia === "function" ? window.matchMedia("(orientation: landscape)").matches : window.innerWidth >= window.innerHeight);
   const targetOrientation = isLandscape ? "portrait" : "landscape";
   try {
     if (orientation?.lock) {

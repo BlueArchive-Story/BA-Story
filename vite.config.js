@@ -135,6 +135,8 @@ export default defineConfig(() => ({
     }
   },
   build: {
+    target: ["es2017", "safari12"],
+    cssTarget: "safari12",
     rollupOptions: {
       input: {
         main: resolve(root, 'index.html')

@@ -1,17 +1,30 @@
 import React from "react";
-import { Check, ChevronRight, Search } from "lucide-react";
+import { Check, ChevronRight, Download, Search } from "lucide-react";
 import { CATEGORIES } from "../config/readerConfig.js";
 import { formatEpisodeNumber } from "../utils/readerHelpers.jsx";
+import { makeEpisodeSelectionKey } from "../data/storyTextExport.js";
 import { MarqueeText } from "./MarqueeText.jsx";
 
 function toggleSetItem(setter, id) {
   setter((current) => { const next = new Set(current); if (next.has(id)) next.delete(id); else next.add(id); return next; });
 }
 
-export function ReaderCatalogPanel({ t, ui, language, category, onCategoryChange, search, onSearchChange, catalogLoading, catalogError, catalogGroups, expandedCatalogGroups, setExpandedCatalogGroups, expandedCatalogChapters, setExpandedCatalogChapters, selectedStoryId, selectedEpisodeId, onSelectEpisode }) {
+export function ReaderCatalogPanel({ t, ui, language, category, onCategoryChange, search, onSearchChange, catalogLoading, catalogError, catalogGroups, expandedCatalogGroups, setExpandedCatalogGroups, expandedCatalogChapters, setExpandedCatalogChapters, selectedStoryId, selectedEpisodeId, onSelectEpisode, selectionMode = false, selectedEpisodeKeys = new Set(), onToggleEpisode, onSelectVisible, onClearSelection, onExportSelected, onClose }) {
   const categoryLabel = (value) => t[value] || value;
-  return <section className="reader-bottom-sheet reader-catalog-sheet" role="dialog" aria-modal="true" aria-label={t.catalog}>
+  const renderEpisode = (storyId, episode, extraClass = "") => {
+    const selectionKey = makeEpisodeSelectionKey(storyId, episode.id);
+    const selected = selectedEpisodeKeys.has(selectionKey);
+    if (selectionMode) return <label key={episode.id} className={`reader-catalog-episode-large reader-export-episode ${extraClass} ${selected ? "is-selected" : ""}`}>
+      <input type="checkbox" checked={selected} onChange={() => onToggleEpisode(storyId, episode.id)} aria-label={`${ui.chooseEpisode}：${episode.title}`} />
+      <span className="reader-catalog-episode-number">{formatEpisodeNumber(episode.number, language)}</span><strong>{episode.title}</strong>
+    </label>;
+    return <button key={episode.id} type="button" className={`reader-catalog-episode-large ${extraClass} ${selectedStoryId === storyId && selectedEpisodeId === episode.id ? "is-active" : ""}`} onClick={() => onSelectEpisode(storyId, episode.id)}>
+      <span className="reader-catalog-episode-number">{formatEpisodeNumber(episode.number, language)}</span><strong>{episode.title}</strong>{selectedStoryId === storyId && selectedEpisodeId === episode.id && <Check size={17} />}
+    </button>;
+  };
+  return <section className={`reader-bottom-sheet reader-catalog-sheet ${selectionMode ? "is-export-selection" : ""}`} role="dialog" aria-modal="true" aria-label={selectionMode ? ui.exportTitle : t.catalog}>
     <div className="reader-sheet-handle" />
+    {selectionMode && <div className="reader-catalog-export-toolbar"><div><strong>{ui.exportTitle}</strong><small>{ui.exportSelectedCount.replace("{count}", String(selectedEpisodeKeys.size))}</small></div><button type="button" onClick={onSelectVisible}>{ui.selectVisible}</button><button type="button" onClick={onClearSelection}>{ui.clearSelection}</button><button type="button" className="reader-catalog-export-close" onClick={onClose} aria-label={ui.close}>×</button></div>}
     <nav className="reader-category-tabs" aria-label={t.catalog}>
       {CATEGORIES.map((item) => <button key={item} className={category === item ? "is-active" : ""} type="button" onClick={() => onCategoryChange(item)}><MarqueeText>{categoryLabel(item)}</MarqueeText></button>)}
     </nav>
@@ -35,9 +48,7 @@ export function ReaderCatalogPanel({ t, ui, language, category, onCategoryChange
                   <button type="button" className="reader-main-chapter-heading" aria-expanded={chapterExpanded} onClick={() => toggleSetItem(setExpandedCatalogChapters, chapter.id)}>
                     <ChevronRight className="reader-main-chapter-chevron" size={16} /><strong><MarqueeText>{chapter.chapter || chapter.title}</MarqueeText></strong><small>{chapter.displayEpisodes.length}</small>
                   </button>
-                  {chapterExpanded && <div className="reader-main-episode-list">{chapter.displayEpisodes.map((episode) => <button key={episode.id} type="button" className={`reader-catalog-episode-large reader-main-episode ${selectedStoryId === chapter.id && selectedEpisodeId === episode.id ? "is-active" : ""}`} onClick={() => onSelectEpisode(chapter.id, episode.id)}>
-                    <span className="reader-catalog-episode-number">{formatEpisodeNumber(episode.number, language)}</span><strong>{episode.title}</strong>{selectedStoryId === chapter.id && selectedEpisodeId === episode.id && <Check size={17} />}
-                  </button>)}</div>}
+                  {chapterExpanded && <div className="reader-main-episode-list">{chapter.displayEpisodes.map((episode) => renderEpisode(chapter.id, episode, "reader-main-episode"))}</div>}
                 </section>;
               })}</div>}
             </section>;
@@ -50,12 +61,11 @@ export function ReaderCatalogPanel({ t, ui, language, category, onCategoryChange
           </button>
           {expanded && <div className="reader-catalog-group-content">{group.stories.map((story) => <div className="reader-catalog-story-block" key={story.id}>
             {group.stories.length > 1 && <div className="reader-catalog-story-heading">{story.chapter || story.title}</div>}
-            {(story.displayEpisodes || story.episodes).map((episode) => <button key={episode.id} type="button" className={`reader-catalog-episode-large ${selectedStoryId === story.id && selectedEpisodeId === episode.id ? "is-active" : ""}`} onClick={() => onSelectEpisode(story.id, episode.id)}>
-              <span className="reader-catalog-episode-number">{formatEpisodeNumber(episode.number, language)}</span><strong>{episode.title}</strong>{selectedStoryId === story.id && selectedEpisodeId === episode.id && <Check size={17} />}
-            </button>)}
+            {(story.displayEpisodes || story.episodes).map((episode) => renderEpisode(story.id, episode))}
           </div>)}</div>}
         </section>;
       })}
     </div>
+    {selectionMode && <footer className="reader-catalog-export-footer"><span>{ui.exportSelectedCount.replace("{count}", String(selectedEpisodeKeys.size))}</span><button type="button" onClick={onExportSelected} disabled={selectedEpisodeKeys.size === 0}><Download size={19} /><span>{ui.exportSave}</span></button></footer>}
   </section>;
 }

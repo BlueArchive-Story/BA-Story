@@ -1,8 +1,20 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 
+function isWatchDevice() {
+  const ua = typeof navigator !== "undefined" ? navigator.userAgent || "" : "";
+  if (/watchOS|AppleWatch|Apple Watch|Watch\d/i.test(ua)) return true;
+  const width = typeof window !== "undefined" ? Number(window.screen?.width || window.innerWidth || 0) : 0;
+  const height = typeof window !== "undefined" ? Number(window.screen?.height || window.innerHeight || 0) : 0;
+  return Math.min(width, height) <= 250 && Math.max(width, height) <= 360;
+}
 function isMobileDevice() {
-  if (typeof window === "undefined") return false;
-  return window.matchMedia?.("(pointer: coarse)").matches || /Android|iPhone|iPod|iPad|Mobile/i.test(navigator.userAgent || "");
+  if (typeof window === "undefined" || isWatchDevice()) return false;
+  let coarse = false;
+  try { coarse = typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches; } catch {}
+  const ua = typeof navigator !== "undefined" ? navigator.userAgent || "" : "";
+  const maxTouchPoints = typeof navigator !== "undefined" ? Number(navigator.maxTouchPoints || 0) : 0;
+  const ipadDesktopMode = /Macintosh/i.test(ua) && maxTouchPoints > 1;
+  return coarse || ipadDesktopMode || /Android|iPhone|iPod|iPad|Mobile/i.test(ua);
 }
 function isAndroidWebView() {
   if (typeof navigator === "undefined") return false;
@@ -23,8 +35,8 @@ function getErrorMessage(error) {
 
 export function useOrientation() {
   const [portrait, setPortrait] = useState(() => typeof window !== "undefined" && window.innerHeight > window.innerWidth);
-  const [isMobile, setIsMobile] = useState(false);
-  const [showRotatePrompt, setShowRotatePrompt] = useState(() => typeof window !== "undefined" && window.innerHeight > window.innerWidth && !getToy());
+  const [isMobile, setIsMobile] = useState(() => isMobileDevice());
+  const [showRotatePrompt, setShowRotatePrompt] = useState(() => typeof window !== "undefined" && isMobileDevice() && window.innerHeight > window.innerWidth);
   const [orientationError, setOrientationError] = useState("");
   const [orientationBusy, setOrientationBusy] = useState(false);
   const toyListenerRef = useRef(null);
@@ -32,31 +44,33 @@ export function useOrientation() {
 
   const updateBrowserOrientation = useCallback(() => {
     const mobile = isMobileDevice();
-    // 以实际布局视口方向为准，不再用 UA/移动设备识别限制浏览器遮罩。
-    // 与用户提供的已验证测试页保持一致：以 window.innerWidth/innerHeight 判断。
-    // visualViewport 在移动浏览器地址栏收缩、桌面模式下可能给出不代表设备方向的值。
+    // 以实际布局视口方向为准；不使用 visualViewport，避免地址栏收缩导致方向误判。
     const width = window.innerWidth;
     const height = window.innerHeight;
     const isPortrait = height > width;
     setIsMobile(mobile);
     setPortrait(isPortrait);
     if (!isPortrait) setOrientationError("");
-    // 普通 Web 页面竖屏时始终显示遮罩；仅真正接入 Toy SDK 的客户端走 SDK 状态。
-    setShowRotatePrompt(isPortrait && !getToy());
+    // 手机和平板统一锁定横屏体验；B 站客户端也必须经过同一个竖屏拦截层。
+    // Apple Watch 等无法物理旋转的微型设备继续使用独立小屏布局。
+    setShowRotatePrompt(Boolean(mobile && isPortrait));
   }, []);
 
   const applyToyState = useCallback((state) => {
     if (!state?.orientation) return;
     const isPortrait = state.orientation === "portrait";
     setPortrait(isPortrait);
-    setIsMobile(state.deviceType === "phone" || state.deviceType === "tablet");
-    setShowRotatePrompt(isPortrait && (state.deviceType === "phone" || state.deviceType === "tablet"));
+    const mobile = state.deviceType ? state.deviceType === "phone" || state.deviceType === "tablet" : isMobileDevice();
+    setIsMobile(mobile);
+    setShowRotatePrompt(isPortrait && mobile);
   }, []);
 
   useEffect(() => {
     updateBrowserOrientation();
-    const media = window.matchMedia("(orientation: portrait)");
-    media.addEventListener?.("change", updateBrowserOrientation);
+    let media = null;
+    try { if (typeof window.matchMedia === "function") media = window.matchMedia("(orientation: portrait)"); } catch {}
+    media?.addEventListener?.("change", updateBrowserOrientation);
+    if (media && typeof media.addEventListener !== "function") media?.addListener?.(updateBrowserOrientation);
     window.addEventListener("resize", updateBrowserOrientation);
     window.addEventListener("orientationchange", updateBrowserOrientation);
     window.visualViewport?.addEventListener("resize", updateBrowserOrientation);
@@ -66,7 +80,8 @@ export function useOrientation() {
       catch (error) { console.error("[Orientation] 注册 Toy 状态监听失败", error); }
     }
     return () => {
-      media.removeEventListener?.("change", updateBrowserOrientation);
+      media?.removeEventListener?.("change", updateBrowserOrientation);
+      if (media && typeof media.removeEventListener !== "function") media?.removeListener?.(updateBrowserOrientation);
       window.removeEventListener("resize", updateBrowserOrientation);
       window.removeEventListener("orientationchange", updateBrowserOrientation);
       window.visualViewport?.removeEventListener("resize", updateBrowserOrientation);
@@ -80,68 +95,53 @@ export function useOrientation() {
     busyRef.current = true;
     setOrientationBusy(true);
     setOrientationError("");
-    const toy = getToy();
-    if (toy) {
-      try {
-        if (typeof toy.isSupport !== "function") throw new Error("当前 Toy SDK 不包含 isSupport，无法确认容器横屏能力。");
-        const supported = await toy.isSupport("setContainerMode");
-        if (!supported) throw new Error("当前 Bilibili 客户端暂不支持 Toy 容器横屏，请更新客户端后重试。");
-        if (typeof toy.onContainerChange === "function" && !toyListenerRef.current) {
-          toyListenerRef.current = toy.onContainerChange(applyToyState);
-        }
-        // orientation 与 immersive 一次原子设置；必须在用户点击事件链内调用。
-        await toy.setContainerMode({ orientation: "landscape", immersive: true });
-        // Promise resolve 仅代表请求返回，状态以 onContainerChange 推送为准。
-        if (typeof toy.getContainerState === "function") {
-          const state = await toy.getContainerState();
-          applyToyState(state);
-          if (state?.orientation !== "landscape") {
-            setOrientationError("");
+    let sdkError = "";
+    try {
+      const toy = getToy();
+      if (toy) {
+        try {
+          const supported = typeof toy.isSupport === "function" ? await toy.isSupport("setContainerMode") : true;
+          if (!supported) throw new Error("当前 Bilibili 客户端暂不支持 Toy 容器横屏。");
+          if (typeof toy.onContainerChange === "function" && !toyListenerRef.current) toyListenerRef.current = toy.onContainerChange(applyToyState);
+          // B 站适配版本优先切换宿主容器；必须在用户点击事件链内调用。
+          await toy.setContainerMode({ orientation: "landscape", immersive: true });
+          let stateApplied = false;
+          if (typeof toy.getContainerState === "function") {
+            const state = await toy.getContainerState();
+            if (state?.orientation) { applyToyState(state); stateApplied = true; }
           }
-        } else {
-          setOrientationError("横屏请求已发送，当前 SDK 无法读取容器状态；请观察屏幕是否旋转。");
+          if (!stateApplied && window.innerWidth >= window.innerHeight) updateBrowserOrientation();
+          return;
+        } catch (error) {
+          sdkError = `Bilibili 容器横屏请求失败：${getErrorMessage(error)}`;
+          console.error("[Orientation] Toy setContainerMode 调用失败，尝试浏览器横屏 API：", error);
         }
-      } catch (error) {
-        console.error("[Orientation] Toy setContainerMode 调用失败", error);
-        setOrientationError(`Toy 横屏调用失败：${getErrorMessage(error)}`);
-      } finally {
-        busyRef.current = false;
-        setOrientationBusy(false);
       }
-      return;
-    }
 
-    // Android WebView（包括 Via）不请求整个 document 的 Fullscreen，避免触发宿主浏览器自己的沉浸/悬浮容器。
-    // 仍优先尝试 Screen Orientation；若宿主要求必须全屏，则提示用户使用系统自动旋转手动横置。
-    if (isAndroidWebView()) {
-      try {
-        if (screen.orientation?.lock) await screen.orientation.lock("landscape");
-        else throw new Error("浏览器不支持 Screen Orientation API");
-      } catch (error) {
-        updateBrowserOrientation();
-        if (window.innerHeight > window.innerWidth) setOrientationError("当前浏览器不支持网页自动横屏。请开启系统自动旋转并将手机横置；为兼容 Via 类 WebView，页面不会请求网页全屏。");
+      // Android WebView（包括 Via）不请求 document Fullscreen，避免触发宿主自身的沉浸/悬浮容器。
+      // 其余浏览器先在用户手势中请求全屏，再锁定 Screen Orientation；不支持时保持遮罩并提示手动横置。
+      const androidWebView = isAndroidWebView();
+      let fullscreenError = null;
+      if (!androidWebView && !document.fullscreenElement && typeof document.documentElement.requestFullscreen === "function") {
+        try { await document.documentElement.requestFullscreen(); }
+        catch (error) { fullscreenError = error; }
       }
+      let lockError = null;
+      try {
+        const orientation = window.screen?.orientation;
+        if (typeof orientation?.lock !== "function") throw new Error("浏览器不支持 Screen Orientation API");
+        await orientation.lock("landscape");
+      } catch (error) { lockError = error; }
       updateBrowserOrientation();
+      if (window.innerHeight > window.innerWidth) {
+        const details = lockError ? getErrorMessage(lockError) : "横屏请求已发送，请将设备旋转至横向。";
+        const fullscreenDetails = fullscreenError && !androidWebView ? `（全屏请求：${getErrorMessage(fullscreenError)}）` : "";
+        setOrientationError([sdkError, `当前浏览器未能自动横屏：${details}${fullscreenDetails}。请开启系统自动旋转并手动横置设备。`].filter(Boolean).join("；"));
+      }
+    } finally {
       busyRef.current = false;
       setOrientationBusy(false);
-      return;
     }
-
-    // 其他普通浏览器：API 必须在用户手势触发的调用链内执行。
-    let fullscreenError = null;
-    try {
-      if (!document.fullscreenElement && document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen();
-    } catch (error) { fullscreenError = error; }
-    try {
-      if (screen.orientation?.lock) await screen.orientation.lock("landscape");
-      else throw new Error("浏览器不支持 Screen Orientation API");
-    } catch (error) {
-      updateBrowserOrientation();
-      if (fullscreenError) setOrientationError(`浏览器未能进入横屏：${getErrorMessage(error)}（全屏请求：${getErrorMessage(fullscreenError)}）`);
-    }
-    updateBrowserOrientation();
-    busyRef.current = false;
-    setOrientationBusy(false);
   }, [applyToyState, updateBrowserOrientation]);
 
   const dismissOrientationError = useCallback(() => setOrientationError(""), []);

@@ -28,6 +28,7 @@ button {
 .screen {
     position: relative;
     width: 100vw;
+    height: 100vh;
     height: 100dvh;
     overflow: hidden;
     isolation: isolate;
@@ -495,6 +496,17 @@ button {
     line-height: 1.8;
     color: #465967;
 }
+.ba-orientation-error {
+    max-width: 520px;
+    padding: 10px 14px;
+    border: 1px solid rgba(180, 80, 65, .28);
+    border-radius: 10px;
+    background: rgba(255, 245, 242, .92);
+    color: #8b3329;
+    font-size: 13px;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+}
 .ba-landscape-button {
     display: flex;
     align-items: center;
@@ -696,6 +708,19 @@ button, select {
     text-align: center;
     overflow-wrap: anywhere;
 }
+.loading-wrapper .loading-retry-button {
+    min-height: 36px;
+    margin-top: .25em;
+    padding: 7px 16px;
+    border: 0;
+    border-radius: 999px;
+    background: #344f7e;
+    color: #fff;
+    font-size: 1em;
+    font-weight: 600;
+    cursor: pointer;
+}
+.loading-wrapper .loading-retry-button:focus-visible { outline: 2px solid #1289f9; outline-offset: 3px; }
 .loading-wrapper .loading-progress-track {
     width: 10em;
     height: .16em;
@@ -1184,4 +1209,29 @@ html:has(.ba-story-player-page), body:has(.ba-story-player-page) {
     pointer-events: auto;
     box-sizing: border-box;
     overflow: hidden;
+}
+
+
+/* Very small viewports (including watch browsers): switch to a scrollable, single-column launcher. */
+@media (max-width: 360px) {
+    .loading-wrapper { font-size: max(12px, 4.1666666667vw); }
+    .loading-wrapper .loading-status,
+    .loading-wrapper .loading-error { font-size: max(10px, .54em); }
+    html, body, #root { min-height: 100%; height: auto; }
+    body { overflow: auto; }
+    .screen { min-height: 100vh; height: auto; overflow: visible; }
+    .topbar { position: relative; height: 48px; min-height: 48px; padding: 0 8px; gap: 6px; }
+    .page-title { max-width: 82px; overflow: hidden; text-overflow: ellipsis; font-size: 12px; }
+    .topbar-resources { display: none; }
+    .topbar-actions { gap: 4px; }
+    .topbar-action-button { width: 30px; height: 30px; min-width: 30px; }
+    .story-layout:not(.story-layout-hidden) { position: relative; inset: auto; display: flex; flex-direction: column; gap: 8px; width: 100%; height: auto; min-height: calc(100vh - 48px); padding: 8px; overflow: visible; }
+    .story-layout .main-stack { flex: 0 0 118px; height: 118px; }
+    .story-layout .scenario-right-top { flex: 0 0 116px; height: 116px; }
+    .story-layout .archive-card { flex: 0 0 96px; height: 96px; }
+    .story-layout .card-label { font-size: 13px; letter-spacing: -.02em; }
+    .story-layout .card-subtitle { font-size: 9px; white-space: normal; }
+    .story-layout .main-card .card-art-wrap { width: 40%; top: 42%; }
+    .story-layout .small-card .card-art-wrap { width: 43%; top: 39%; }
+    .story-layout .archive-card .card-copy { right: 7%; bottom: 14%; }
 }

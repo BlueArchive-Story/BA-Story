@@ -1,4 +1,5 @@
 import * as utils from "../../shared/utils.ts";
+import { safeStorage } from "../../shared/safeStorage.js";
 import eventBus from "@/eventBus";
 import { initPrivateState, usePlayerStore } from "@/stores";
 import { wait, getOtherSoundUrls, reportResourceLoadFatal, reportResourceLoadState } from "../../shared/utils.ts";
@@ -304,7 +305,7 @@ export const eventEmitter = {
     storyHandler.currentStoryIndex = 0;
     if (import.meta.env.DEV) {
       storyHandler.currentStoryIndex = Number(
-        localStorage.getItem("storyIndex") || 0
+        safeStorage.getItem("storyIndex") || 0
       );
     }
     storyHandler.unitPlaying = false;

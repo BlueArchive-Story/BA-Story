@@ -1,8 +1,8 @@
-import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
+import React, { lazy, Suspense, useState, useEffect, useLayoutEffect, useRef } from "react";
 import gsap from "gsap";
 import { Howler } from "howler";
 import { watch as watchVue } from "vue";
-import { useUiState, loadCharacterSpineForPreview } from "../story-player/public.ts";
+import { useUiState } from "../story-player/stores/state";
 import { getLocalizedText, TEXT } from "../../shared/texts.js";
 import { LANGUAGE_HTML_MAP, MAIN_STORY_RESOURCES, dataUrl, getResourcesUrl, loadResources } from "../../shared/utils.ts";
 import { getDataDBJson, initializeDataDB } from "../../shared/data/database";
@@ -15,7 +15,6 @@ import { StoryCard } from "./components/StoryCard";
 import { ArchivePanel } from "./components/ArchivePanel";
 import { AffinityStoryPanel } from "./components/AffinityStoryPanel";
 import { getCostumeCollectionBackgroundUrl, loadCostumeExcel } from "./stories/AffinityStories.ts";
-import { AffinityStudentStoryPanel } from "./components/AffinityStudentStoryPanel";
 import { WORK_STORY_PAGES_BY_PAGE } from "./stories/WorkStories.js";
 import { EVENT_STORY_PAGES_BY_PAGE } from "./stories/EventStories.js";
 import { OrientationOverlay } from "./components/OrientationOverlay";
@@ -25,9 +24,11 @@ import { StoryInfoModal } from "./components/StoryInfoModal";
 import { CLUB_STORY_PAGES } from "./stories/ClubStories.js";
 import { MINI_STORY_PAGES } from "./stories/MiniStories.js";
 import { ArrowLeft } from "lucide-react";
-import StoryPlayer from "./components/StoryPlayerHost";
 import { LoadingNowAnimation, preloadLoadingNowAssets } from "./components/LoadingNowAnimation";
 import { preloadImageResource } from "./utils/preloadResource.ts";
+
+const AffinityStudentStoryPanel = lazy(() => import("./components/AffinityStudentStoryPanel").then(module => ({ default: module.AffinityStudentStoryPanel })));
+const StoryPlayer = lazy(() => import("./components/StoryPlayerHost"));
 
 // 启动和切换界面语言时，按需加载 public/font 中对应的本地字体。
 const LOCAL_LANGUAGE_FONTS = { cn: "FZLanTingYuanS-B-GB.otf", en: "NotoSansTC-Bold.otf", kr: "NotoSansTC-Bold.otf", jp: "ShinMGoUpr-DeBold.otf", tw: "NotoSansTC-Bold.otf", th: "NotoSansTC-Bold.otf" };
@@ -97,7 +98,9 @@ async function loadLocalLanguageFont(language) {
   if (typeof document === "undefined" || typeof FontFace === "undefined" || !document.fonts) return;
   const fontUrl = new URL(`./font/${filename}`, document.baseURI).href;
   try {
-    const loadedFace = await new FontFace("StoryLocalFont", `url("${fontUrl}")`, { display: "swap" }).load();
+    const loadTask = new FontFace("StoryLocalFont", `url("${fontUrl}")`, { display: "swap" }).load();
+    const timeoutTask = new Promise((_, reject) => window.setTimeout(() => reject(new Error("字体加载超时，改用系统字体。")), 6500));
+    const loadedFace = await Promise.race([loadTask, timeoutTask]);
     if (requestId !== languageFontRequestId) return;
     clearLocalStoryFont();
     document.fonts.add(loadedFace);
@@ -182,6 +185,7 @@ export function App({ active = true } = {}) {
   const [loadingComplete, setLoadingComplete] = useState(false);
   const [dataDBReady, setDataDBReady] = useState(false);
   const [dataDBError, setDataDBError] = useState("");
+  const [databaseRetryCount, setDatabaseRetryCount] = useState(0);
   const [dataDBLoadingText, setDataDBLoadingText] = useState("Loading fonts...");
   const [loadingAvatarIndex, setLoadingAvatarIndex] = useState(0);
   const [loadingAvatarUrls, setLoadingAvatarUrls] = useState(LOADING_AVATAR_URLS);
@@ -352,7 +356,7 @@ export function App({ active = true } = {}) {
   const { portrait, isMobile, showRotatePrompt, enterLandscape, orientationError, orientationBusy, dismissOrientationError } = useOrientation();
   // 启动阶段必须先完整显示加载进度页；只有资源与字体都就绪后，才允许出现横屏提示。
   const startupReady = resourcesReady && loadingComplete;
-  const shouldShowOrientationOverlay = startupReady && (showRotatePrompt || portrait);
+  const shouldShowOrientationOverlay = startupReady && isMobile && portrait;
   const t = TEXT[language];
   const audioRef = useRef(null);
   const buttonTouchAudioRef = useRef(null);
@@ -484,6 +488,7 @@ export function App({ active = true } = {}) {
   // 语言切换时仍动态替换语言字体，但启动标题字体仅在首次阶段加载一次。
   useEffect(() => {
     let alive = true;
+    window.__BA_STORY_DIAGNOSTICS__ && window.__BA_STORY_DIAGNOSTICS__.setPhase("正在初始化剧情主页字体");
     const isStartupFontPhase = !startupFontsReadyRef.current;
     if (isStartupFontPhase) {
       setFontReady(false);
@@ -494,9 +499,10 @@ export function App({ active = true } = {}) {
     const fontTasks = [loadLocalLanguageFont(language)];
     if (isStartupFontPhase) fontTasks.push(loadStartupTitleFont());
     void Promise.all(fontTasks).then(async () => {
-      if (typeof document !== "undefined" && document.fonts?.ready) await document.fonts.ready.catch(() => {});
+      if (typeof document !== "undefined" && document.fonts?.ready) await Promise.race([document.fonts.ready.catch(() => {}), new Promise(resolve => window.setTimeout(resolve, 3000))]);
       if (!alive || !isStartupFontPhase || startupFontsReadyRef.current) return;
       startupFontsReadyRef.current = true;
+      window.__BA_STORY_DIAGNOSTICS__ && window.__BA_STORY_DIAGNOSTICS__.setPhase("正在加载 Arona 动画与背景资源");
       loadingProgressPartsRef.current.font = 100;
       publishLoadingProgress();
       setFontReady(true);
@@ -504,10 +510,11 @@ export function App({ active = true } = {}) {
     return () => { alive = false; };
   }, [language]);
 
-  // 第二阶段：先预加载启动画面所有可见图形（四张跳动头像、PC/移动背景、Arona LoadingNow 精灵、关键 UI 图标），并加载大厅音频。
+  // 第二阶段：仅预加载启动画面可见图形（头像、背景、LoadingNow 精灵与关键 UI 图标）；音频延后到主界面就绪后后台加载。
   // CSS 背景和头像 src 在图片预加载完成前保持禁用，避免浏览器提前发起请求。
   useEffect(() => {
     if (!fontReady || mainResourcesLoaded) return;
+    window.__BA_STORY_DIAGNOSTICS__ && window.__BA_STORY_DIAGNOSTICS__.setPhase("正在加载 Arona 动画与背景资源");
     let alive = true;
     setLoadingVisualsReady(false);
     setMainResourcesLoaded(false);
@@ -560,42 +567,27 @@ export function App({ active = true } = {}) {
       reportCritical();
       return false;
     });
-    const visualsReady = Promise.all([startupImagesReady, aronaSpritesReady]).then(() => {
-      if (alive) setLoadingVisualsReady(true);
-    });
-    const audioReady = loadResources(progress => {
+    // 可见图片决定主界面能否启动；音频改为主界面与数据库就绪后的后台任务，避免
+    // WebAudio 不可用或媒体解码卡住时让整个站点停留在加载页。
+    Promise.all([startupImagesReady, aronaSpritesReady]).then(() => {
       if (!alive) return;
-      loadingProgressPartsRef.current.audio = progress;
+      loadingProgressPartsRef.current.critical = 100;
       publishLoadingProgress();
-    }).then(loadedRes => {
-      if (!alive) return;
-      const themeAudio = loadedRes?.audios?.find(item => item.key === "theme12")?.audio;
-      const finalVolumeAudio = loadedRes?.audios?.find(item => item.key === "theme142")?.audio;
-      const buttonTouchAudio = loadedRes?.audios?.find(item => item.key === "buttonTouch")?.audio;
-      if (themeAudio) { themeAudio.loop(true); audioRef.current = themeAudio; }
-      if (finalVolumeAudio) { finalVolumeAudio.loop(true); finalVolumeAudioRef.current = finalVolumeAudio; }
-      if (buttonTouchAudio) buttonTouchAudioRef.current = buttonTouchAudio;
-      applyLobbyAudioSettings();
-    });
-    Promise.all([visualsReady, audioReady]).then(() => {
-      if (alive) {
-        loadingProgressPartsRef.current.critical = 100;
-        loadingProgressPartsRef.current.audio = 100;
-        publishLoadingProgress();
-        setMainResourcesLoaded(true);
-      }
+      setLoadingVisualsReady(true);
+      setMainResourcesLoaded(true);
     }).catch(error => {
       if (!alive) return;
-      console.warn("启动动画资源预加载出现异常：", error);
+      console.warn("启动画面资源预加载异常，使用基础界面继续启动：", error);
       setLoadingVisualsReady(true);
       setMainResourcesLoaded(true);
     });
     return () => { alive = false; };
   }, [fontReady, mainResourcesLoaded]);
 
-  // 最后阶段才请求 DB.manifest.json / DB；字体和启动画面资源均就绪前不会触发任何数据库请求。
+  // 最后阶段才请求 DB.manifest.json / DB；失败后提供可见重试入口，避免页面永久停留在无反馈的加载状态。
   useEffect(() => {
     if (!fontReady || !mainResourcesLoaded) return;
+    window.__BA_STORY_DIAGNOSTICS__ && window.__BA_STORY_DIAGNOSTICS__.setPhase("正在初始化剧情数据库");
     let alive = true;
     setDataDBReady(false);
     setDataDBError("");
@@ -621,6 +613,7 @@ export function App({ active = true } = {}) {
     };
     initializeDataDB(progress => {
       if (!alive) return;
+      window.__BA_STORY_DIAGNOSTICS__ && window.__BA_STORY_DIAGNOSTICS__.setPhase(`剧情数据库：${stageLabels[progress.stage] || "处理中"}（${Math.floor(Number(progress.progress) || 0)}%）`);
       loadingProgressPartsRef.current.database = progress.progress;
       if (progress.stage === "downloading") {
         const loaded = Number(progress.loaded) || 0;
@@ -638,17 +631,19 @@ export function App({ active = true } = {}) {
       loadingProgressPartsRef.current.database = 100;
       publishLoadingProgress();
       setDataDBReady(true);
+      window.__BA_STORY_DIAGNOSTICS__ && window.__BA_STORY_DIAGNOSTICS__.setPhase("剧情数据已就绪");
       setDataDBLoadingText(status.stale ? "Using cached database (offline)..." : "Database ready");
       console.info(`[Data DB] 已就绪：${status.fileCount} 个 JSON；普通 JSON SHA-256=${status.mainHash}；ScenarioScript SHA-256=${status.scenarioHash}${status.cached ? "（本地缓存）" : "（刚刚更新）"}${status.stale ? "；当前使用离线旧版本" : ""}`);
     }).catch(error => {
       if (!alive) return;
       const detail = String(error?.message || error || "Unknown error");
       setDataDBError(detail);
+      window.__BA_STORY_DIAGNOSTICS__ && window.__BA_STORY_DIAGNOSTICS__.setPhase("剧情数据库初始化失败（页面已显示重试入口）");
       setDataDBLoadingText("Database loading failed");
       console.error("剧情数据库启动失败：", error);
     });
     return () => { alive = false; };
-  }, [fontReady, mainResourcesLoaded]);
+  }, [fontReady, mainResourcesLoaded, databaseRetryCount]);
 
   useEffect(() => {
     if (!mainResourcesLoaded || !fontReady || !dataDBReady) return;
@@ -656,6 +651,27 @@ export function App({ active = true } = {}) {
     setLoadingComplete(true);
     setResourcesReady(true);
   }, [mainResourcesLoaded, fontReady, dataDBReady]);
+
+  // 音频不再阻塞首屏/数据库；微型屏设备默认关闭大厅 BGM 预加载以节省解码内存。
+  useEffect(() => {
+    if (!resourcesReady) return undefined;
+    let alive = true;
+    if (Math.min(window.innerWidth || 0, window.innerHeight || 0) < 220) {
+      console.info("[Audio] 检测到微型屏视口，跳过大厅音频预加载以节省内存。");
+      return undefined;
+    }
+    void loadResources().then(loadedRes => {
+      if (!alive) return;
+      const themeAudio = loadedRes?.audios?.find(item => item.key === "theme12")?.audio;
+      const finalVolumeAudio = loadedRes?.audios?.find(item => item.key === "theme142")?.audio;
+      const buttonTouchAudio = loadedRes?.audios?.find(item => item.key === "buttonTouch")?.audio;
+      if (themeAudio) { themeAudio.loop(true); audioRef.current = themeAudio; }
+      if (finalVolumeAudio) { finalVolumeAudio.loop(true); finalVolumeAudioRef.current = finalVolumeAudio; }
+      if (buttonTouchAudio) buttonTouchAudioRef.current = buttonTouchAudio;
+      applyLobbyAudioSettings();
+    }).catch(error => console.warn("大厅音频后台加载失败，继续以静音模式运行：", error));
+    return () => { alive = false; };
+  }, [resourcesReady]);
 
   // 页面标题只标识站点；菜单音频统一由 Web Audio 播放，避免原生媒体元素把页面标题用作系统播放器标题。
   useEffect(() => {
@@ -927,7 +943,7 @@ export function App({ active = true } = {}) {
     runBlackoutTransition(() => {
       setSelectedAffinityStudent(student);
       affinityStudentTransitionLock.current = false;
-    }, () => loadCharacterSpineForPreview(student.ScenarioCharacter || student.SpineResourceName || ""));
+    }, async () => { const player = await import("../story-player/index"); return player.loadCharacterSpineForPreview(student.ScenarioCharacter || student.SpineResourceName || ""); });
   };
 
   const openStoryDetail = (story, storyType = "club") => {
@@ -971,7 +987,7 @@ export function App({ active = true } = {}) {
           <div className="loading-status" aria-live="polite">{dataDBLoadingText}</div>
           <div className="percent">{Math.floor(loadingProgress > 100 ? 100 : loadingProgress)}%</div>
           <div className="loading-progress-track" role="progressbar" aria-label="Loading progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.floor(loadingProgress)}><div className="loading-progress-fill" style={{ width: `${Math.min(100, Math.max(0, loadingProgress))}%` }} /></div>
-          {dataDBError && <div className="loading-error" role="alert"><span>{dataDBError}</span></div>}
+          {dataDBError && <div className="loading-error" role="alert"><span>{dataDBError}</span><button type="button" className="loading-retry-button" onClick={() => { setDataDBError(""); setDataDBLoadingText("Retrying database..."); setDataDBReady(false); setDatabaseRetryCount(value => value + 1); }}>重试加载</button></div>}
         </div>
       </main>
     );
@@ -1086,7 +1102,7 @@ export function App({ active = true } = {}) {
           {storyPageIndex > 0 && <button className={`story-list-prev-page-button affinity-story-prev-button ${flipPhase ? "is-flipping" : ""}`} type="button" onClick={() => flipStoryPage("previous")} aria-label={t.previousPage} disabled={Boolean(flipPhase)}><img className="story-page-arrow-icon" src="./assets/Common_Btn_Arrow.png" alt="" draggable="false" /></button>}
           {storyPageIndex < affinityPageCount - 1 && <button className={`story-list-next-button affinity-story-next-button ${flipPhase ? "is-flipping" : ""}`} type="button" onClick={() => flipStoryPage("next")} aria-label={t.nextPage} disabled={Boolean(flipPhase)}><img className="story-page-arrow-icon is-next" src="./assets/Common_Btn_Arrow.png" alt="" draggable="false" /></button>}
         </div>
-        {selectedAffinityStudent && <AffinityStudentStoryPanel student={selectedAffinityStudent} language={language} t={t} onClickSound={playButtonTouchSound} onEpisodeSelect={(story, episode) => { stopMenuAudio(); void loadAndPlayEpisode(story, episode); }} />}
+        {selectedAffinityStudent && <Suspense fallback={<div className="story-script-loading-overlay" role="status">{t.affinityLoading}</div>}><AffinityStudentStoryPanel student={selectedAffinityStudent} language={language} t={t} onClickSound={playButtonTouchSound} onEpisodeSelect={(story, episode) => { stopMenuAudio(); void loadAndPlayEpisode(story, episode); }} /></Suspense>}
       </>}
       {(workStoryOpen || eventStoryOpen) && !workDetailOpen && <>
         <button className="story-list-back-button archive-back-button" type="button" onClick={returnToScenarioMenu} aria-label={t.back}><ArrowLeft size={34} strokeWidth={2.3} /></button>
@@ -1110,7 +1126,7 @@ export function App({ active = true } = {}) {
         <StoryDetailPanel story={selectedStory} pageIndex={storyPageIndex} language={language} onClickSound={playButtonTouchSound} onBack={closeStoryDetail} storyType={miniStoryMode ? "mini" : "club"} userName={effectiveUserName} onEpisodeSelect={(story, episode) => setStoryInfoSelection({ story, episode })} />
         {storyInfoSelection && <StoryInfoModal story={storyInfoSelection.story} episode={storyInfoSelection.episode} language={language} onClickSound={playButtonTouchSound} userName={effectiveUserName} onClose={() => setStoryInfoSelection(null)} onEnter={(story, episode) => { stopMenuAudio(); playButtonTouchSound(); setStoryInfoSelection(null); void loadAndPlayEpisode(story, episode); }} />}
       </>}
-      {playingStorySelection && loadedStoryData && <StoryPlayer
+      {playingStorySelection && loadedStoryData && <Suspense fallback={<div className="story-script-loading-overlay" role="status"><span>{(TEXT[language] || TEXT.cn).storyLoading}</span></div>}><StoryPlayer
         className="ba-story-player-page"
         key={`${playingStorySelection.story?.id ?? "story"}-${playingStorySelection.episode?.id ?? "episode"}-${playingStorySelection.groupIndex ?? 0}`}
         story={loadedStoryData}
@@ -1133,7 +1149,7 @@ export function App({ active = true } = {}) {
           window.dispatchEvent(new CustomEvent("ba-story-player-exit"));
         }}
         onError={() => { setPlayerResourcesLoading(false); if (pendingPlayerSegmentTransitionRef.current) window.dispatchEvent(new CustomEvent("ba-story-player-segment-ready")); }}
-      />}
+      /></Suspense>}
       {playerResourcesLoading && playingStorySelection && loadedStoryData && !playerSegmentTransition && <LoadingNowAnimation className="loading-now-corner player-loading-now-corner" />}
       {storyLoading && !playerSegmentTransition && <div className="story-script-loading-overlay" role="status" aria-live="polite"><span>{(TEXT[language] || TEXT.cn).storyLoading}</span><LoadingNowAnimation className="loading-now-corner" /></div>}
       {storyLoadError && <div role="alert" style={{ position: "fixed", inset: 0, zIndex: 2147483002, display: "grid", placeItems: "center", background: "rgba(8, 16, 28, .86)", padding: 24 }}>
@@ -1147,7 +1163,7 @@ export function App({ active = true } = {}) {
       </div>}
       {blackout && <div className={`story-scene-blackout ${blackout === "fade" || blackout === "player-fade" ? "is-fading" : "is-cover"} ${blackout.startsWith("player-") ? "story-player-exit-blackout" : ""}`} aria-hidden="true"><LoadingNowAnimation className="loading-now-corner blackout-loading-now" /></div>}
       {shouldShowOrientationOverlay && (
-        <OrientationOverlay t={t} onEnterLandscape={enterLandscape} busy={orientationBusy} backgroundUrl={loadingBackgroundUrls[1]} />
+        <OrientationOverlay t={t} onEnterLandscape={enterLandscape} busy={orientationBusy} backgroundUrl={loadingBackgroundUrls[1]} error={orientationError} />
       )}
       {orientationError && <div role="alert" style={{ position: "fixed", left: 16, right: 16, bottom: "max(16px, env(safe-area-inset-bottom))", zIndex: 2147483003, padding: "14px 16px", borderRadius: 10, background: "rgba(25, 31, 42, .96)", color: "#fff", fontSize: 14, lineHeight: 1.5, boxShadow: "0 6px 24px rgba(0,0,0,.3)", overflowWrap: "anywhere" }}><div>{orientationError}</div><button type="button" onClick={dismissOrientationError} style={{ marginTop: 8, padding: "5px 12px", border: "1px solid rgba(255,255,255,.45)", borderRadius: 6, background: "transparent", color: "#fff" }}>关闭</button></div>}
     </main>

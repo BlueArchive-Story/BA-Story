@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState, forwardRef, useImperativeHandle } from "react";
 import { createApp, h, shallowReactive } from "vue";
 import { createPinia } from "pinia";
-import { BaStoryPlayer, getPlayerDesignSize } from "../../story-player/public.ts";
+import BaStoryPlayer from "../../story-player/BaStoryPlayer.vue";
+import { getPlayerDesignSize } from "../../story-player/layers/uiLayer/utils";
 
 
 function getPlayerSize() {

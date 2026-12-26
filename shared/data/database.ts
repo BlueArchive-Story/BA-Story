@@ -136,9 +136,15 @@ class MemoryPackReader {
 
   int64(): number {
     if (this.remaining() < 8) throw new Error("MemoryPack 数据意外结束。");
-    const value = this.view.getBigInt64(this.offset, true);
+    let value: number;
+    if (typeof this.view.getBigInt64 === "function") value = Number(this.view.getBigInt64(this.offset, true));
+    else {
+      const low = this.view.getUint32(this.offset, true);
+      const high = this.view.getInt32(this.offset + 4, true);
+      value = high * 4294967296 + low;
+    }
     this.offset += 8;
-    return Number(value);
+    return value;
   }
 
   float64(): number {
@@ -377,9 +383,9 @@ async function prepareCachedState(record: StoredDBRecord | null): Promise<Cached
 }
 
 async function fetchRemoteManifest(onProgress?: DataDBProgressCallback): Promise<RemoteManifest> {
-  const maxAttempts = 4;
-  const requestTimeoutMs = 120000;
-  const retryDelays = [2000, 5000, 10000];
+  const maxAttempts = 3;
+  const requestTimeoutMs = 30000;
+  const retryDelays = [1500, 3000];
   let lastError: unknown = null;
 
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
@@ -440,8 +446,10 @@ async function fetchRemoteDB(entry: RemoteDatabase, onProgress?: DataDBProgressC
   const resourceUrl = getRemoteDatabaseUrl(entry.file);
   const requestUrl = new URL(resourceUrl);
   requestUrl.searchParams.set("v", entry.sha256);
+  const controller = typeof AbortController === "function" ? new AbortController() : null;
+  const timeout = setTimeout(() => controller?.abort(), 180000);
   try {
-    const response = await fetch(requestUrl.href, { method: "GET", cache: "no-store" });
+    const response = await fetch(requestUrl.href, { method: "GET", cache: "no-store", ...(controller ? { signal: controller.signal } : {}) });
     if (!response.ok) {
       const detail = await response.text().catch(() => "");
       throw new Error(`下载 ${entry.file} 失败：HTTP ${response.status}${detail ? `\n${detail.slice(0, 2000)}` : ""}`);
@@ -478,8 +486,9 @@ async function fetchRemoteDB(entry: RemoteDatabase, onProgress?: DataDBProgressC
   } catch (error) {
     const detail = String((error as Error)?.message || error);
     console.error("[资源加载失败]", { url: requestUrl.href, source: "Data DB download", reason: detail });
+    if (controller?.signal.aborted) throw new Error(`下载 ${entry.file} 超时（单次最多 180 秒），请检查网络后重试。`);
     throw new Error(`下载 ${entry.file} 失败；资源 URL: ${requestUrl.href}；${detail}`);
-  }
+  } finally { clearTimeout(timeout); }
 }
 function installDatabase(kind: DatabaseKind, files: Map<string, StoredFileContent>): void {
   if (kind === "main") {
@@ -615,7 +624,9 @@ export function getDataDBJson<T = unknown>(path: string): T {
       throw new Error(`Data DB JSON 解析失败：${normalized}；${String((error as Error)?.message || error)}`);
     }
   }
-  return structuredClone(parsedFiles.get(key)) as T;
+  const value = parsedFiles.get(key);
+  if (typeof structuredClone === "function") return structuredClone(value) as T;
+  return JSON.parse(JSON.stringify(value)) as T;
 }
 
 export function getDataDBStatus(): { hash: string; fileCount: number } {

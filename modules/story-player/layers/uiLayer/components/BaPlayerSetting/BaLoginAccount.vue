@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { safeStorage } from "../../../../../../shared/safeStorage.js";
 import { nextTick, onBeforeUnmount, onMounted, ref } from "vue";
 import { loginEnabled, mountAccountManager } from "@private-auth/client";
 import { getApiUrl } from "../../../../../../shared/utils";
@@ -11,7 +12,7 @@ let disposeManager: (() => void) | null = null;
 
 function readUsername() {
   try {
-    username.value = localStorage.getItem("ba-story-user-name") || "sensei";
+    username.value = safeStorage.getItem("ba-story-user-name") || "sensei";
   } catch {
     username.value = "sensei";
   }
@@ -25,7 +26,7 @@ function publishAuthState(value: boolean) {
 function updateUsername(value: string) {
   username.value = value;
   try {
-    localStorage.setItem("ba-story-user-name", value);
+    safeStorage.setItem("ba-story-user-name", value);
   } catch {}
   window.dispatchEvent(new CustomEvent("ba-story-user-name-change", { detail: value }));
 }

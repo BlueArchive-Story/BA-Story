@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { BookOpen, Headphones, List, LocateFixed, MessageCircle, Pause, PlayCircle, RotateCcw, Search, Settings2, Sun } from "lucide-react";
+import { BookOpen, Download, Headphones, List, LocateFixed, MessageCircle, Pause, PlayCircle, RotateCcw, Search, Settings2, Sun } from "lucide-react";
 import { getDataDBJson } from "../../../shared/data/database.ts";
 import { buildStoryCatalog } from "../data/storyCatalog.js";
 import { buildCharacterNameIndex, parseStoryUnit } from "../data/storyTextParser.js";
@@ -10,6 +10,8 @@ import { MarqueeText } from "./MarqueeText.jsx";
 import { ReaderSearchPanel } from "./ReaderSearchPanel.jsx";
 import { ReaderCatalogPanel } from "./ReaderCatalogPanel.jsx";
 import { ReaderSettingsPanel } from "./ReaderSettingsPanel.jsx";
+import { ReaderExportDialog } from "./ReaderExportDialog.jsx";
+import { buildNovelText, isAndroidDevice, makeEpisodeSelectionKey, normalizeTxtFileName, requestNovelTextSaveTarget, saveNovelTextFile } from "../data/storyTextExport.js";
 import { useStorySearch } from "../hooks/useStorySearch.js";
 import { writeReaderProgress } from "../utils/readerProgress.js";
 import { useReaderProgress } from "../hooks/useReaderProgress.js";
@@ -56,6 +58,12 @@ export function PortableReader({ language = "cn", onLanguageChange, userName = "
   const [currentPage, setCurrentPage] = useState(0);
   const [controlsVisible, setControlsVisible] = useState(false);
   const [activePanel, setActivePanel] = useState("");
+  const [selectedExportEpisodeKeys, setSelectedExportEpisodeKeys] = useState(() => new Set());
+  const [exportDialogOpen, setExportDialogOpen] = useState(false);
+  const [exportFileName, setExportFileName] = useState("蔚蓝档案剧情合集.txt");
+  const [exportPreface, setExportPreface] = useState("");
+  const [exportBusy, setExportBusy] = useState(false);
+  const [exportError, setExportError] = useState("");
   const [noticeMessage, setNoticeMessage] = useState("");
   const [pageTurnDirection, setPageTurnDirection] = useState("");
   const [brightness, setBrightness] = useState(() => { try { return Math.min(130, Math.max(55, Number(localStorage.getItem("ba-story-reader-brightness")) || 100)); } catch { return 100; } });
@@ -225,6 +233,12 @@ export function PortableReader({ language = "cn", onLanguageChange, userName = "
     window.addEventListener("keydown", closeOnEscape);
     return () => window.removeEventListener("keydown", closeOnEscape);
   }, [activePanel]);
+  useEffect(() => {
+    if (!exportDialogOpen) return undefined;
+    const closeOnEscape = (event) => { if (event.key === "Escape" && !exportBusy) { setExportDialogOpen(false); setExportError(""); } };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [exportDialogOpen, exportBusy]);
   useEffect(() => {
     const measure = () => {
       if (window.matchMedia?.("(min-width: 900px)").matches) { setUiScale(1); return; }
@@ -879,7 +893,61 @@ export function PortableReader({ language = "cn", onLanguageChange, userName = "
     }
   }, [readingMode, pageLayouts.length, goToPage]);
 
-    const openCatalog = () => setActivePanel("catalog");
+  const openExportSelection = () => {
+    const groupIds = new Set();
+    const chapterIds = new Set();
+    for (const story of catalog) {
+      if (story.category === "main" && Number(story.mainPart) > 0) {
+        groupIds.add(`main-volume-${story.mainPart}:${story.mainVolumeId}`);
+        chapterIds.add(story.id);
+      } else groupIds.add(story.volume ? `${story.category}:volume:${story.volume}` : `${story.category}:story:${story.id}`);
+    }
+    setCategory("all");
+    setSearch("");
+    setExpandedCatalogGroups(groupIds);
+    setExpandedCatalogChapters(chapterIds);
+    setActivePanel("exportSelection");
+  };
+  const toggleExportEpisode = (storyId, episodeId) => {
+    const key = makeEpisodeSelectionKey(storyId, episodeId);
+    setSelectedExportEpisodeKeys((current) => { const next = new Set(current); if (next.has(key)) next.delete(key); else next.add(key); return next; });
+  };
+  const selectVisibleExportEpisodes = () => {
+    const visibleKeys = visibleStories.flatMap((story) => (story.displayEpisodes || story.episodes).map((episode) => makeEpisodeSelectionKey(story.id, episode.id)));
+    setSelectedExportEpisodeKeys((current) => new Set([...current, ...visibleKeys]));
+  };
+  const openExportDialog = () => {
+    if (!selectedExportEpisodeKeys.size) { showNotice(ui.noExportSelection); return; }
+    setExportError("");
+    setExportDialogOpen(true);
+    setActivePanel("");
+  };
+  const handleExportConfirm = async () => {
+    if (exportBusy) return;
+    const selectedEpisodes = catalog.flatMap((story) => story.episodes.filter((episode) => selectedExportEpisodeKeys.has(makeEpisodeSelectionKey(story.id, episode.id))).map((episode) => ({ story, episode })));
+    if (!selectedEpisodes.length) { setExportError(ui.noExportContent); return; }
+    const fileName = normalizeTxtFileName(exportFileName);
+    setExportBusy(true);
+    setExportError("");
+    try {
+      // Android 不弹保存位置选择器：同步生成 Blob 并直接交给系统 Download 管理器。
+      const androidDevice = isAndroidDevice();
+      const saveTarget = androidDevice ? null : await requestNovelTextSaveTarget(fileName);
+      const result = buildNovelText({ selectedEpisodes, language, characterNames, labels, userName, preface: exportPreface });
+      if (!result.exportedCount) { setExportError(ui.noExportContent); return; }
+      const saveMethodPromise = saveNovelTextFile(result.text, fileName, saveTarget);
+      const saveMethod = await saveMethodPromise;
+      setExportDialogOpen(false);
+      setSelectedExportEpisodeKeys(new Set());
+      const skipped = result.skippedTitles.length;
+      const saveNotice = saveMethod === "android-download" || saveMethod === "android-webview-download" ? ui.exportAndroidDone : saveMethod === "android-native-download" ? ui.exportDone : ui.exportDone;
+      showNotice(skipped ? ui.exportPartial.replace("{count}", String(result.exportedCount)).replace("{skipped}", String(skipped)) : saveNotice);
+    } catch (saveError) {
+      if (saveError?.name === "AbortError") setExportError(language === "en" ? "Save cancelled. You can choose a location and try again." : language === "jp" ? "保存をキャンセルしました。保存先を選び直してください。" : language === "kr" ? "저장을 취소했습니다. 저장 위치를 다시 선택해 주세요." : "已取消保存，请重新选择保存位置。");
+      else setExportError(String(saveError?.message || saveError || ui.exportFailed));
+    } finally { setExportBusy(false); }
+  };
+  const openCatalog = () => setActivePanel("catalog");
   const toggleDayTheme = () => setTheme((current) => current === "dark" || current === "midnight" || current === "charcoal" ? "paper" : "dark");
 
   const floatingControlsVisible = controlsVisible || Boolean(activePanel);
@@ -889,6 +957,7 @@ export function PortableReader({ language = "cn", onLanguageChange, userName = "
         <strong><MarqueeText>{selectedEpisode?.title || selectedStory?.title || t.title}</MarqueeText></strong>
       </div>
       <div className="reader-top-actions">
+        <button type="button" onClick={openExportSelection} aria-label={ui.exportTitle} title={ui.exportTitle}><Download size={22} /></button>
         <button type="button" onClick={() => showNotice(ui.commentsPending)} aria-label={ui.comments} title={ui.commentsPending}><MessageCircle size={22} /></button>
         <button type="button" onClick={openTextSearch} aria-label={ui.search} title={ui.search}><Search size={23} /></button>
       </div>
@@ -952,9 +1021,10 @@ export function PortableReader({ language = "cn", onLanguageChange, userName = "
 
     {activePanel === "search" && <ReaderSearchPanel t={t} ui={ui} language={language} searchUi={searchUi} textQuery={textQuery} onQueryChange={handleTextQueryChange} onClearQuery={clearTextQuery} onSearch={runTextSearch} searchTab={searchTab} onScopeChange={changeSearchScope} searchSort={searchSort} onSortChange={setSearchSort} loading={textSearchLoading} error={textSearchError} results={textSearchResults} groupedResults={groupedTextSearchResults} selectedStory={selectedStory} selectedEpisode={selectedEpisode} onResultSelect={jumpToSearchResult} onClose={() => setActivePanel("")} />}
 
-    {activePanel === "catalog" && <ReaderCatalogPanel t={t} ui={ui} language={language} category={category} onCategoryChange={chooseCategory} search={search} onSearchChange={setSearch} catalogLoading={catalogLoading} catalogError={catalogError} catalogGroups={catalogGroups} expandedCatalogGroups={expandedCatalogGroups} setExpandedCatalogGroups={setExpandedCatalogGroups} expandedCatalogChapters={expandedCatalogChapters} setExpandedCatalogChapters={setExpandedCatalogChapters} selectedStoryId={selectedStoryId} selectedEpisodeId={selectedEpisodeId} onSelectEpisode={(storyId, episodeId) => { persistCurrentProgress(); setSelectedStoryId(storyId); setSelectedEpisodeId(episodeId); setActivePanel(""); }} />}
+    {(activePanel === "catalog" || activePanel === "exportSelection") && <ReaderCatalogPanel t={t} ui={ui} language={language} category={category} onCategoryChange={chooseCategory} search={search} onSearchChange={setSearch} catalogLoading={catalogLoading} catalogError={catalogError} catalogGroups={catalogGroups} expandedCatalogGroups={expandedCatalogGroups} setExpandedCatalogGroups={setExpandedCatalogGroups} expandedCatalogChapters={expandedCatalogChapters} setExpandedCatalogChapters={setExpandedCatalogChapters} selectedStoryId={selectedStoryId} selectedEpisodeId={selectedEpisodeId} onSelectEpisode={(storyId, episodeId) => { persistCurrentProgress(); setSelectedStoryId(storyId); setSelectedEpisodeId(episodeId); setActivePanel(""); }} selectionMode={activePanel === "exportSelection"} selectedEpisodeKeys={selectedExportEpisodeKeys} onToggleEpisode={toggleExportEpisode} onSelectVisible={selectVisibleExportEpisodes} onClearSelection={() => setSelectedExportEpisodeKeys(new Set())} onExportSelected={openExportDialog} onClose={() => setActivePanel("")} />}
 
     {activePanel === "settings" && <ReaderSettingsPanel t={t} ui={ui} language={language} onLanguageChange={onLanguageChange} voiceLanguage={voiceLanguage} setVoiceLanguage={setVoiceLanguage} brightness={brightness} setBrightness={setBrightness} setTheme={setTheme} fontSize={fontSize} updateFontSize={updateFontSize} fontFamily={fontFamily} setFontFamily={setFontFamily} theme={theme} backgroundStyle={backgroundStyle} setBackgroundStyle={setBackgroundStyle} pageEffect={pageEffect} choosePageEffect={choosePageEffect} lineSpacing={lineSpacing} setLineSpacing={setLineSpacing} autoPlay={autoPlay} toggleAutoPlay={toggleAutoPlay} onClose={() => setActivePanel("")} />}
 
+    {exportDialogOpen && <ReaderExportDialog ui={ui} androidDownload={isAndroidDevice()} selectedCount={selectedExportEpisodeKeys.size} fileName={exportFileName} onFileNameChange={setExportFileName} preface={exportPreface} onPrefaceChange={setExportPreface} loading={exportBusy} error={exportError} onConfirm={handleExportConfirm} onClose={() => { if (!exportBusy) { setExportDialogOpen(false); setExportError(""); } }} />}
   </div>;
 }

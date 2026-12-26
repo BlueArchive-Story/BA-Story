@@ -357,9 +357,11 @@ export async function loadResources(onProgress?: (progress: number) => void) {
     const url = getResourcesUrl(config.type as "bgm" | "sound", config.name);
     const format = url.split(/[?#]/)[0].split(".").pop()?.toLowerCase();
     let settled = false;
+    let timeout = 0;
     const finish = (loaded: boolean, audio: Howl) => {
       if (settled) return;
       settled = true;
+      if (timeout) window.clearTimeout(timeout);
       reportProgress();
       resolve({ key, url, loaded, audio });
     };
@@ -367,6 +369,11 @@ export async function loadResources(onProgress?: (progress: number) => void) {
     // 部分 Android WebView（例如 Via）会把原生媒体元素暴露给系统媒体/视频工具。
     let audio: Howl;
     audio = new Howl({ src: [url], format: format ? [format] : undefined, preload: true, html5: false, onload: () => finish(true, audio), onloaderror: (_, error) => { console.error("[资源加载失败]", { url, source: "Howler preload", reason: String(error || "音频解码或加载失败") }); finish(false, audio); } });
+    timeout = window.setTimeout(() => {
+      console.warn("[音频预加载超时，跳过该音频]", url);
+      finish(false, audio);
+      try { audio.unload(); } catch {}
+    }, 12000);
   }));
   const audios = await Promise.all(audioTasks);
   onProgress?.(100);

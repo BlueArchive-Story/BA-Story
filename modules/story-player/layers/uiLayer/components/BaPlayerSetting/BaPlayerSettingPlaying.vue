@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { safeStorage } from "../../../../../../shared/safeStorage.js";
 import { ElInputNumber, ElRadio, ElRadioGroup } from "element-plus";
 import { computed, inject, ref, watch, type Ref } from "vue";
 import { getUiI18n } from "../../utils";
@@ -17,7 +18,7 @@ watch(injectedVoiceLanguage, value => {
 watch(voiceLanguage, value => {
   const next = ["cn", "jp", "kr"].includes(value) ? value : "jp";
   try {
-    localStorage.setItem("ba-story-voice-language", next);
+    safeStorage.setItem("ba-story-voice-language", next);
   } catch {}
   if (typeof window !== "undefined") {
     window.dispatchEvent(new CustomEvent("ba-story-voice-language-change", { detail: next }));

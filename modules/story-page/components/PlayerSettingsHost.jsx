@@ -1,7 +1,8 @@
 import React, { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { createApp, h, nextTick, shallowReactive } from "vue";
-import { BaPlayerSettingDialog, getPlayerDesignSize, getPlayerUiFontSize } from "../../story-player/public.ts";
+import BaPlayerSettingDialog from "../../story-player/layers/uiLayer/components/BaPlayerSetting/BaPlayerSettingDialog.vue";
+import { getPlayerDesignSize, getPlayerUiFontSize } from "../../story-player/layers/uiLayer/utils";
 
 const LANGUAGE_MAP = {
   cn: "Cn",

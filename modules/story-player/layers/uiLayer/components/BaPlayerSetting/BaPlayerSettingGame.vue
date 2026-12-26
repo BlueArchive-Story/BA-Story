@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { safeStorage } from "../../../../../../shared/safeStorage.js";
 import { computed, inject, ref, watch, type Ref } from "vue";
 import { ElRadio, ElRadioGroup } from "element-plus";
 import { getUiI18n } from "../../utils";
@@ -16,7 +17,7 @@ watch(language, value => {
 watch(selectedUiLanguage, value => {
   const next = languageOptions.includes(value) ? value : "cn";
   try {
-    localStorage.setItem("ba-story-language", next);
+    safeStorage.setItem("ba-story-language", next);
   } catch {}
   if (typeof window !== "undefined") {
     window.dispatchEvent(new CustomEvent("ba-story-language-change", { detail: next }));
