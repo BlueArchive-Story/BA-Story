@@ -1,3 +1,5 @@
+// 固定由唯一 HTML 入口加载阅读器样式，避免动态路由 CSS 在生产环境注入失败。
+import "./modules/story-reader/styles.css";
 import "./shared/browser-compat.js";
 
 // 按访问路径选择独立页面入口：/docs 文档、/read 便携剧情阅读器，其余路径进入剧情主页。

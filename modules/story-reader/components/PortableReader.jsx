@@ -15,7 +15,6 @@ import { buildNovelText, isAndroidDevice, makeEpisodeSelectionKey, normalizeTxtF
 import { useStorySearch } from "../hooks/useStorySearch.js";
 import { writeReaderProgress } from "../utils/readerProgress.js";
 import { useReaderProgress } from "../hooks/useReaderProgress.js";
-import "../styles/reader.css";
 
 export function PortableReader({ language = "cn", onLanguageChange, userName = "sensei" }) {
   const t = READER_TEXTS[language] || READER_TEXTS.cn;
@@ -91,6 +90,7 @@ export function PortableReader({ language = "cn", onLanguageChange, userName = "
   const voiceAudioRef = useRef(null);
   const voiceAudioKeyRef = useRef("");
   const touchStartRef = useRef(null);
+  const suppressTapUntilRef = useRef(0);
   const pageWheelLockRef = useRef(0);
   const pageTurnTimerRef = useRef(null);
   const pageTurnAnimationRef = useRef(null);
@@ -685,6 +685,7 @@ export function PortableReader({ language = "cn", onLanguageChange, userName = "
     const dx = end.clientX - start.x;
     const dy = end.clientY - start.y;
     touchStartRef.current = null;
+    if (Math.abs(dx) > 12 || Math.abs(dy) > 12) suppressTapUntilRef.current = Date.now() + 700;
     if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.25) turnPage(dx < 0 ? 1 : -1);
   }, [readingMode, turnPage]);
 
@@ -836,8 +837,16 @@ export function PortableReader({ language = "cn", onLanguageChange, userName = "
   const handleReaderBackgroundClick = (event) => {
     const target = event.target instanceof Element ? event.target : null;
     if (!target || target.closest('button, input, select, textarea, a, [role="button"], .reader-bottom-sheet')) return;
+    if (Date.now() < suppressTapUntilRef.current) return;
     const textBlock = target.closest('.reader-chapter-heading, .reader-dialogue-line, .reader-branch-heading, .reader-group-divider');
     if (textBlock && isPointOverRenderedText(textBlock, event.clientX, event.clientY)) return;
+    if (readingMode === "page" && pageLayouts.length > 1) {
+      const bounds = event.currentTarget.getBoundingClientRect();
+      const sideWidth = Math.min(112, Math.max(56, bounds.width * .18));
+      const inMiddleBand = event.clientY >= bounds.top + bounds.height * .2 && event.clientY <= bounds.bottom - bounds.height * .2;
+      if (inMiddleBand && event.clientX <= bounds.left + sideWidth) { setControlsVisible(false); turnPage(-1); return; }
+      if (inMiddleBand && event.clientX >= bounds.right - sideWidth) { setControlsVisible(false); turnPage(1); return; }
+    }
     setControlsVisible((visible) => !visible);
   };
 

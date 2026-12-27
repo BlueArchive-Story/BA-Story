@@ -51,8 +51,8 @@
   --reader-bg: #262629; --reader-panel: #2d2d31; --reader-surface: #35353a; --reader-text: #d0d0d2; --reader-muted: #96969b; --reader-border: #414147; --reader-accent: #d2d2d5; --reader-active: #e39a65; --reader-soft: #3b3b40;
 }
 .portable-reader * { box-sizing: border-box; }
-.portable-reader button, .portable-reader input, .portable-reader select { font: inherit; }
-.portable-reader button { color: inherit; -webkit-tap-highlight-color: transparent; }
+:where(.portable-reader) button, :where(.portable-reader) input, :where(.portable-reader) select { font: inherit; }
+:where(.portable-reader) button { appearance: none; -webkit-appearance: none; padding: 0; border: 0; background: transparent; color: inherit; -webkit-tap-highlight-color: transparent; }
 .portable-reader button:focus-visible, .portable-reader input:focus-visible, .portable-reader select:focus-visible { outline: 2px solid var(--reader-active); outline-offset: 3px; }
 .reader-topbar {
   position: relative;
