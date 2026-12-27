@@ -5,7 +5,7 @@ import { buildStoryCatalog } from "../data/storyCatalog.js";
 import { buildCharacterNameIndex, parseStoryUnit } from "../data/storyTextParser.js";
 import { getScenarioScriptData } from "../data/scenarioScripts.js";
 import { READER_TEXTS, SEARCH_LABELS, READER_UI } from "../text.js";
-import { groupSelectionBranches, isPointOverRenderedText } from "../utils/readerHelpers.jsx";
+import { groupSelectionBranches } from "../utils/readerHelpers.jsx";
 import { MarqueeText } from "./MarqueeText.jsx";
 import { ReaderSearchPanel } from "./ReaderSearchPanel.jsx";
 import { ReaderCatalogPanel } from "./ReaderCatalogPanel.jsx";
@@ -13,7 +13,7 @@ import { ReaderSettingsPanel } from "./ReaderSettingsPanel.jsx";
 import { ReaderExportDialog } from "./ReaderExportDialog.jsx";
 import { buildNovelText, isAndroidDevice, makeEpisodeSelectionKey, normalizeTxtFileName, requestNovelTextSaveTarget, saveNovelTextFile } from "../data/storyTextExport.js";
 import { useStorySearch } from "../hooks/useStorySearch.js";
-import { writeReaderProgress } from "../utils/readerProgress.js";
+import { makeReaderEpisodeProgressKey, readReaderEpisodeProgress, readReaderHistory, writeReaderProgress } from "../utils/readerProgress.js";
 import { useReaderProgress } from "../hooks/useReaderProgress.js";
 
 export function PortableReader({ language = "cn", onLanguageChange, userName = "sensei" }) {
@@ -57,6 +57,8 @@ export function PortableReader({ language = "cn", onLanguageChange, userName = "
   const [currentPage, setCurrentPage] = useState(0);
   const [controlsVisible, setControlsVisible] = useState(false);
   const [activePanel, setActivePanel] = useState("");
+  const [clockLabel, setClockLabel] = useState(() => { const now = new Date(); return `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`; });
+  const [scrollPageLabel, setScrollPageLabel] = useState("1/1");
   const [selectedExportEpisodeKeys, setSelectedExportEpisodeKeys] = useState(() => new Set());
   const [exportDialogOpen, setExportDialogOpen] = useState(false);
   const [exportFileName, setExportFileName] = useState("蔚蓝档案剧情合集.txt");
@@ -64,12 +66,16 @@ export function PortableReader({ language = "cn", onLanguageChange, userName = "
   const [exportBusy, setExportBusy] = useState(false);
   const [exportError, setExportError] = useState("");
   const [noticeMessage, setNoticeMessage] = useState("");
+  const [noticeLeaving, setNoticeLeaving] = useState(false);
   const [pageTurnDirection, setPageTurnDirection] = useState("");
   const [brightness, setBrightness] = useState(() => { try { return Math.min(130, Math.max(55, Number(localStorage.getItem("ba-story-reader-brightness")) || 100)); } catch { return 100; } });
   const [lineSpacing, setLineSpacing] = useState(() => { try { return Math.min(2.6, Math.max(1.45, Number(localStorage.getItem("ba-story-reader-line-spacing")) || 2.1)); } catch { return 2.1; } });
   const [fontFamily, setFontFamily] = useState(() => { try { return localStorage.getItem("ba-story-reader-font-family") === "serif" ? "serif" : "system"; } catch { return "system"; } });
   const [backgroundStyle, setBackgroundStyle] = useState(() => { try { return localStorage.getItem("ba-story-reader-background") || "plain"; } catch { return "plain"; } });
   const [readerProgress, setReaderProgress] = useState(0);
+  const [readerHistory, setReaderHistory] = useState(() => readReaderHistory());
+  const readerHistoryRef = useRef(readerHistory);
+  readerHistoryRef.current = readerHistory;
   const [uiScale, setUiScale] = useState(1);
   const [voiceLanguage, setVoiceLanguage] = useState(() => {
     try { const saved = localStorage.getItem("ba-story-reader-voice-language"); return ["cn", "jp", "kr"].includes(saved) ? saved : "jp"; } catch { return "jp"; }
@@ -95,13 +101,29 @@ export function PortableReader({ language = "cn", onLanguageChange, userName = "
   const pageTurnTimerRef = useRef(null);
   const pageTurnAnimationRef = useRef(null);
   const pageTurnLockRef = useRef(false);
+  const changeEpisodeRef = useRef(null);
+  const pendingEpisodePositionRef = useRef(null);
+  const pendingEpisodeTransitionRef = useRef(null);
+  const scrollPositionRef = useRef({ key: "", top: 0 });
+  const scrollBoundaryLockRef = useRef(false);
+  const scrollEndTimerRef = useRef(null);
+  const scrollUnlockTimerRef = useRef(null);
   const noticeTimerRef = useRef(null);
   const showNotice = useCallback((message) => {
     setNoticeMessage(message);
+    setNoticeLeaving(false);
     if (noticeTimerRef.current) window.clearTimeout(noticeTimerRef.current);
-    noticeTimerRef.current = window.setTimeout(() => setNoticeMessage(""), 2200);
+    noticeTimerRef.current = window.setTimeout(() => {
+      setNoticeLeaving(true);
+      noticeTimerRef.current = window.setTimeout(() => {
+        setNoticeMessage("");
+        setNoticeLeaving(false);
+        noticeTimerRef.current = null;
+      }, 320);
+    }, 1880);
   }, []);
   const notifyVoiceError = useCallback(() => showNotice(t.voiceError), [showNotice, t.voiceError]);
+  useEffect(() => { const updateClock = () => { const now = new Date(); setClockLabel(`${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`); }; const timer = window.setInterval(updateClock, 15000); return () => window.clearInterval(timer); }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -180,13 +202,34 @@ export function PortableReader({ language = "cn", onLanguageChange, userName = "
       group.stories.push({ ...story, displayEpisodes });
       group.episodeCount += displayEpisodes.length;
     });
-    return groups;
-  }, [visibleStories, language, t.mainPart, t.mainPartNames]);
+    if (category !== "all") return groups;
+    const categoryOrder = ["main", "event", "mini", "club", "affinity", "work"];
+    return categoryOrder.flatMap((categoryKey) => {
+      const categoryGroups = groups.filter((group) => group.kind === "mainPart" ? categoryKey === "main" : group.category === categoryKey);
+      return categoryGroups.length ? [{ id: `category-divider-${categoryKey}`, kind: "categoryHeader", category: categoryKey }, ...categoryGroups] : [];
+    });
+  }, [visibleStories, language, category, t.mainPart, t.mainPartNames]);
   const [expandedCatalogGroups, setExpandedCatalogGroups] = useState(() => new Set());
   const [expandedCatalogChapters, setExpandedCatalogChapters] = useState(() => new Set());
+  const [scrollFeed, setScrollFeed] = useState([]);
+  const [scrollFeedLoading, setScrollFeedLoading] = useState(false);
+  const scrollFeedRef = useRef(scrollFeed);
+  scrollFeedRef.current = scrollFeed;
+  const scrollEpisodeCacheRef = useRef(new Map());
+  const scrollFeedRequestRef = useRef(0);
+  const scrollFeedActiveSelectionRef = useRef(false);
+  const scrollFeedExpansionLockRef = useRef({ before: false, after: false });
+  const scrollFeedSeenEpisodesRef = useRef(new Set());
+  const scrollFeedBoundsRef = useRef({ start: 0, end: -1 });
+  const pendingScrollFeedStartRef = useRef(null);
+  const scrollFeedSaveTimerRef = useRef(null);
   const selectedStory = useMemo(() => catalog.find((story) => story.id === selectedStoryId) || null, [catalog, selectedStoryId]);
   const selectedEpisode = useMemo(() => selectedStory?.episodes.find((episode) => episode.id === selectedEpisodeId) || selectedStory?.episodes[0] || null, [selectedStory, selectedEpisodeId]);
   const selectedContentKey = `${selectedStoryId}::${selectedEpisodeId}::${language}`;
+  const episodeSequence = useMemo(() => catalog.filter((story) => story.category === selectedStory?.category).flatMap((story) => story.episodes.map((episode) => ({ storyId: story.id, episodeId: episode.id, story, episode }))), [catalog, selectedStory?.category]);
+  const selectedSequenceIndex = episodeSequence.findIndex((item) => item.storyId === selectedStoryId && item.episodeId === selectedEpisodeId);
+  const canPreviousEpisode = selectedSequenceIndex > 0;
+  const canNextEpisode = selectedSequenceIndex >= 0 && selectedSequenceIndex < episodeSequence.length - 1;
   const pageContentItems = useMemo(() => {
     const items = [];
     if (selectedEpisode) items.push({ kind: "heading", key: "chapter-heading" });
@@ -198,7 +241,52 @@ export function PortableReader({ language = "cn", onLanguageChange, userName = "
   }, [selectedEpisode, contentLoading, contentError, lines, t.loadingText, t.noText]);
   const currentPageLayoutKey = [selectedStoryId, selectedEpisodeId, contentLoading ? "loading" : contentError ? "error" : `lines-${lines.length}`].join("::");
   const labels = useMemo(() => ({ narrator: t.narrator, option: t.option, title: t.titleLabel, place: t.place, unknownSpeaker: t.unknownSpeaker }), [language]);
-  const getLineVoiceUrl = useCallback((line) => line?.voiceUrls?.[voiceLanguage] || ((voiceLanguage === "cn" || voiceLanguage === "kr") ? line?.voiceUrls?.jp : "") || "", [voiceLanguage]);
+  const getLineVoiceUrl = useCallback((line) => { const urls = line?.voiceUrls || {}; for (const lang of [voiceLanguage, "jp", "cn", "kr"]) { const url = urls[lang]; if (typeof url === "string" && url.trim()) return url; } return Object.values(urls).find((url) => typeof url === "string" && url.trim()) || ""; }, [voiceLanguage]);
+  const loadEpisodeLines = useCallback(async (storyId, episodeId) => {
+    const sequenceIndex = episodeSequence.findIndex((item) => item.storyId === storyId && item.episodeId === episodeId);
+    const sequenceItem = sequenceIndex >= 0 ? episodeSequence[sequenceIndex] : null;
+    if (!sequenceItem) return null;
+    const cacheKey = `${language}::${storyId}::${episodeId}`;
+    const cached = scrollEpisodeCacheRef.current.get(cacheKey);
+    if (cached) return cached;
+    const pending = Promise.resolve().then(() => {
+      const result = [];
+      let activeSelectionGroup = 0;
+      const episode = sequenceItem.episode;
+      for (let index = 0; index < episode.groupIds.length; index += 1) {
+        const groupId = episode.groupIds[index];
+        if (activeSelectionGroup !== 0) { result.push({ type: "selectionMarker", selectionGroup: 0 }); activeSelectionGroup = 0; }
+        if (index > 0) {
+          const segmentTitle = episode.segments?.[index]?.title;
+          result.push({ type: "divider", label: segmentTitle || `${t.segment} ${index + 1}`, groupId });
+        }
+        const data = getScenarioScriptData(groupId);
+        if (!Array.isArray(data?.content)) continue;
+        for (const unit of data.content) {
+          const selectionGroup = Number(unit?.SelectionGroup) || 0;
+          if (selectionGroup !== activeSelectionGroup) { result.push({ type: "selectionMarker", selectionGroup }); activeSelectionGroup = selectionGroup; }
+          const parsed = parseStoryUnit(unit, { language, characterNames, labels, userName });
+          if (parsed.length) result.push(...parsed);
+        }
+      }
+      if (activeSelectionGroup !== 0) result.push({ type: "selectionMarker", selectionGroup: 0 });
+      return { ...sequenceItem, sequenceIndex, key: `${storyId}::${episodeId}`, lines: groupSelectionBranches(result, labels.option) };
+    });
+    scrollEpisodeCacheRef.current.set(cacheKey, pending);
+    try {
+      const loaded = await pending;
+      scrollEpisodeCacheRef.current.set(cacheKey, loaded);
+      if (scrollEpisodeCacheRef.current.size > 36) {
+        for (const [key, value] of scrollEpisodeCacheRef.current) {
+          if (key !== cacheKey && !value?.then) { scrollEpisodeCacheRef.current.delete(key); break; }
+        }
+      }
+      return loaded;
+    } catch (error) {
+      scrollEpisodeCacheRef.current.delete(cacheKey);
+      throw error;
+    }
+  }, [episodeSequence, language, characterNames, labels, userName, t.segment]);
 
   useEffect(() => {
     if (selectedStoryId && !visibleStories.some((story) => story.id === selectedStoryId)) setSelectedStoryId("");
@@ -346,59 +434,98 @@ export function PortableReader({ language = "cn", onLanguageChange, userName = "
   }, [selectedStoryId, selectedEpisodeId, voiceLanguage, language]);
 
   useEffect(() => {
-    if (!selectedEpisode) { setLines([]); setContentLoading(false); setContentError(""); setContentReadyKey(selectedContentKey); return; }
+    if (!selectedEpisode) { setLines([]); setContentLoading(false); setContentError(""); setContentReadyKey(selectedContentKey); return undefined; }
     let cancelled = false;
     const requestId = ++requestIdRef.current;
     setContentLoading(true);
     setContentReadyKey("");
     setContentError("");
     setLines([]);
-    const load = async () => {
-      const result = [];
-      let activeSelectionGroup = 0;
-      for (let index = 0; index < selectedEpisode.groupIds.length; index += 1) {
-        const groupId = selectedEpisode.groupIds[index];
-        if (activeSelectionGroup !== 0) { result.push({ type: "selectionMarker", selectionGroup: 0 }); activeSelectionGroup = 0; }
-        if (index > 0) {
-          const segmentTitle = selectedEpisode.segments?.[index]?.title;
-          result.push({ type: "divider", label: segmentTitle || `${t.segment} ${index + 1}`, groupId });
-        }
-        const data = getScenarioScriptData(groupId);
-        if (!Array.isArray(data?.content)) continue;
-        for (const unit of data.content) {
-          const selectionGroup = Number(unit?.SelectionGroup) || 0;
-          if (selectionGroup !== activeSelectionGroup) { result.push({ type: "selectionMarker", selectionGroup }); activeSelectionGroup = selectionGroup; }
-          const parsed = parseStoryUnit(unit, { language, characterNames, labels, userName });
-          if (parsed.length) result.push(...parsed);
-        }
-      }
-      if (activeSelectionGroup !== 0) result.push({ type: "selectionMarker", selectionGroup: 0 });
-      return groupSelectionBranches(result, labels.option);
-    };
-    Promise.resolve().then(load).then((result) => {
+    loadEpisodeLines(selectedStoryId, selectedEpisodeId).then((entry) => {
       if (cancelled || requestId !== requestIdRef.current) return;
-      setLines(result);
+      setLines(entry?.lines || []);
     }).catch((error) => {
       if (cancelled || requestId !== requestIdRef.current) return;
       console.error("[便携式阅读器] 剧情文本读取失败：", error);
       setContentError(error?.message || t.scriptError);
     }).finally(() => { if (!cancelled && requestId === requestIdRef.current) { setContentLoading(false); setContentReadyKey(selectedContentKey); } });
     return () => { cancelled = true; };
-  }, [selectedStoryId, selectedEpisodeId, selectedEpisode, selectedContentKey, language, characterNames, labels, t.segment, userName]);
+  }, [selectedEpisode, selectedStoryId, selectedEpisodeId, selectedContentKey, loadEpisodeLines, t.scriptError]);
 
   useEffect(() => {
+    if (readingMode !== "scroll" || !selectedStoryId || !selectedEpisodeId || !episodeSequence.length) {
+      setScrollFeed([]);
+      setScrollFeedLoading(false);
+      return undefined;
+    }
+    if (scrollFeedActiveSelectionRef.current) return undefined;
+    const centerIndex = episodeSequence.findIndex((item) => item.storyId === selectedStoryId && item.episodeId === selectedEpisodeId);
+    if (centerIndex < 0) return undefined;
+    const requestId = ++scrollFeedRequestRef.current;
+    const start = Math.max(0, centerIndex - 2);
+    const end = Math.min(episodeSequence.length - 1, centerIndex + 2);
+    scrollFeedBoundsRef.current = { start, end };
+    scrollFeedExpansionLockRef.current = { before: false, after: false };
+    scrollFeedSeenEpisodesRef.current = new Set();
+    pendingScrollFeedStartRef.current = { key: selectedContentKey, storyId: selectedStoryId, episodeId: selectedEpisodeId };
+    setScrollFeed([]);
+    setScrollFeedLoading(true);
+    Promise.all(episodeSequence.slice(start, end + 1).map((item) => loadEpisodeLines(item.storyId, item.episodeId))).then((entries) => {
+      if (requestId !== scrollFeedRequestRef.current) return;
+      setScrollFeed(entries.filter(Boolean));
+    }).catch((error) => {
+      if (requestId !== scrollFeedRequestRef.current) return;
+      console.error("[便携式阅读器] 前后话目预加载失败：", error);
+      showNotice(t.scriptError);
+    }).finally(() => { if (requestId === scrollFeedRequestRef.current) setScrollFeedLoading(false); });
+    return () => { if (requestId === scrollFeedRequestRef.current) scrollFeedRequestRef.current += 1; };
+  }, [readingMode, selectedStoryId, selectedEpisodeId, selectedContentKey, episodeSequence, loadEpisodeLines, showNotice, t.scriptError]);
+
+  useEffect(() => {
+    if (readingMode !== "scroll" || !scrollFeed.length) return undefined;
+    const pending = pendingScrollFeedStartRef.current;
+    if (!pending) return undefined;
+    const frame = requestAnimationFrame(() => {
+      const viewport = readerContentRef.current;
+      if (!viewport || pendingScrollFeedStartRef.current !== pending) return;
+      const target = Array.from(viewport.querySelectorAll(".reader-scroll-episode")).find((element) => element.dataset.storyId === pending.storyId && element.dataset.episodeId === pending.episodeId);
+      if (!target) return;
+      if (selectedStoryId !== pending.storyId || selectedEpisodeId !== pending.episodeId) {
+        scrollFeedActiveSelectionRef.current = true;
+        setSelectedStoryId(pending.storyId);
+        setSelectedEpisodeId(pending.episodeId);
+      }
+      const viewportRect = viewport.getBoundingClientRect();
+      const targetRect = target.getBoundingClientRect();
+      viewport.scrollTop += targetRect.top - viewportRect.top;
+      scrollPositionRef.current = { key: pending.key, top: viewport.scrollTop };
+      pendingScrollFeedStartRef.current = null;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [readingMode, scrollFeed, selectedStoryId, selectedEpisodeId]);
+
+
+  useEffect(() => {
+    if (readingMode === "scroll" && scrollFeedActiveSelectionRef.current) { scrollFeedActiveSelectionRef.current = false; return; }
     if (readerContentRef.current) { readerContentRef.current.scrollTop = 0; readerContentRef.current.scrollLeft = 0; }
     setReaderProgress(0);
     setCurrentPage(0);
     setPageTurnDirection("");
     pageTurnLockRef.current = false;
+    scrollPositionRef.current = { key: selectedContentKey, top: 0 };
+    if (scrollEndTimerRef.current) { window.clearTimeout(scrollEndTimerRef.current); scrollEndTimerRef.current = null; }
+    if (scrollUnlockTimerRef.current) { window.clearTimeout(scrollUnlockTimerRef.current); scrollUnlockTimerRef.current = null; }
+    scrollBoundaryLockRef.current = false;
     if (pageTurnTimerRef.current) window.clearTimeout(pageTurnTimerRef.current);
     if (pageTurnAnimationRef.current) { pageTurnAnimationRef.current.cancel(); pageTurnAnimationRef.current = null; }
-  }, [selectedStoryId, selectedEpisodeId, readingMode]);
+  }, [selectedStoryId, selectedEpisodeId, readingMode, selectedContentKey]);
 
   useEffect(() => () => {
     if (pageTurnTimerRef.current) window.clearTimeout(pageTurnTimerRef.current);
     if (pageTurnAnimationRef.current) pageTurnAnimationRef.current.cancel();
+    if (scrollEndTimerRef.current) window.clearTimeout(scrollEndTimerRef.current);
+    if (scrollUnlockTimerRef.current) window.clearTimeout(scrollUnlockTimerRef.current);
+    if (scrollFeedSaveTimerRef.current) window.clearTimeout(scrollFeedSaveTimerRef.current);
     pageTurnAnimationRef.current = null;
     pageTurnLockRef.current = false;
   }, []);
@@ -431,7 +558,13 @@ export function PortableReader({ language = "cn", onLanguageChange, userName = "
       if (!nextPages.length) nextPages.push([]);
       setPageLayouts((previous) => previous.length === nextPages.length && previous.every((page, pageIndex) => page.length === nextPages[pageIndex].length && page.every((itemIndex, itemIndexPosition) => itemIndex === nextPages[pageIndex][itemIndexPosition])) ? previous : nextPages);
       setPageLayoutsEpisodeKey(episodeKey);
-      setCurrentPage((previous) => Math.min(Math.max(0, previous), nextPages.length - 1));
+      const pendingPosition = pendingEpisodePositionRef.current;
+      if (pendingPosition?.key === selectedContentKey && !contentLoading && contentReadyKey === selectedContentKey) {
+        const targetPage = pendingPosition.position === "end" ? nextPages.length - 1 : 0;
+        setCurrentPage(targetPage);
+        setReaderProgress(nextPages.length > 1 ? targetPage / (nextPages.length - 1) * 100 : 0);
+        pendingEpisodePositionRef.current = null;
+      } else setCurrentPage((previous) => Math.min(Math.max(0, previous), nextPages.length - 1));
     };
     const scheduleMeasure = () => { if (frame) window.cancelAnimationFrame(frame); frame = window.requestAnimationFrame(measure); };
     measure();
@@ -439,7 +572,34 @@ export function PortableReader({ language = "cn", onLanguageChange, userName = "
     observer?.observe(viewport);
     window.addEventListener("resize", scheduleMeasure);
     return () => { if (frame) window.cancelAnimationFrame(frame); observer?.disconnect(); window.removeEventListener("resize", scheduleMeasure); };
-  }, [readingMode, pageContentItems, fontSize, uiScale, lineSpacing, fontFamily, selectedStoryId, selectedEpisodeId, currentPageLayoutKey]);
+  }, [readingMode, pageContentItems, fontSize, uiScale, lineSpacing, fontFamily, selectedStoryId, selectedEpisodeId, currentPageLayoutKey, selectedContentKey, contentLoading, contentReadyKey]);
+  useEffect(() => {
+    const pending = pendingEpisodePositionRef.current;
+    if (readingMode !== "scroll" || pending?.key !== selectedContentKey || contentLoading || contentReadyKey !== selectedContentKey) return undefined;
+    const frame = requestAnimationFrame(() => {
+      if (pendingEpisodePositionRef.current !== pending) return;
+      const viewport = readerContentRef.current;
+      if (!viewport) return;
+      scrollBoundaryLockRef.current = true;
+      viewport.scrollTo({ top: pending.position === "end" ? viewport.scrollHeight : 0, behavior: "auto" });
+      scrollPositionRef.current = { key: selectedContentKey, top: viewport.scrollTop };
+      pendingEpisodePositionRef.current = null;
+      if (scrollUnlockTimerRef.current) window.clearTimeout(scrollUnlockTimerRef.current);
+      scrollUnlockTimerRef.current = window.setTimeout(() => { scrollBoundaryLockRef.current = false; scrollUnlockTimerRef.current = null; }, 450);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [readingMode, selectedContentKey, contentLoading, contentReadyKey, lines.length]);
+  useEffect(() => {
+    const pending = pendingEpisodeTransitionRef.current;
+    if (!pending || pending.key !== selectedContentKey || readingMode !== "page" || contentLoading || contentReadyKey !== selectedContentKey || pageLayoutsEpisodeKey !== currentPageLayoutKey) return undefined;
+    const frame = requestAnimationFrame(() => {
+      if (pendingEpisodeTransitionRef.current !== pending) return;
+      pendingEpisodeTransitionRef.current = null;
+      pageTurnLockRef.current = true;
+      setPageTurnDirection(pending.direction);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [selectedContentKey, readingMode, contentLoading, contentReadyKey, pageLayoutsEpisodeKey, currentPageLayoutKey]);
   useEffect(() => {
     if (readingMode === "page") setReaderProgress(pageLayouts.length > 1 ? currentPage / (pageLayouts.length - 1) * 100 : 0);
   }, [readingMode, pageLayouts.length, currentPage]);
@@ -447,6 +607,7 @@ export function PortableReader({ language = "cn", onLanguageChange, userName = "
     const saved = pendingRestoreRef.current;
     if (!saved || selectedStoryId !== saved.storyId || selectedEpisodeId !== saved.episodeId || contentLoading || contentReadyKey !== selectedContentKey || !catalogReadyRef.current) return undefined;
     if (readingMode === "page" && (!pageLayouts.length || pageLayoutsEpisodeKey !== currentPageLayoutKey)) return undefined;
+    if (readingMode === "scroll" && (!scrollFeed.length || scrollFeedLoading)) return undefined;
     const frame = requestAnimationFrame(() => {
       if (pendingRestoreRef.current !== saved) return;
       const viewport = readerContentRef.current;
@@ -456,48 +617,130 @@ export function PortableReader({ language = "cn", onLanguageChange, userName = "
         setCurrentPage(targetPage);
         setReaderProgress(pageLayouts.length > 1 ? targetPage / (pageLayouts.length - 1) * 100 : 0);
       } else {
-        const maxScroll = Math.max(0, viewport.scrollHeight - viewport.clientHeight);
-        const anchor = Number.isInteger(saved.lineIndex) ? viewport.querySelector(`.reader-dialogue-line[data-line-index="${saved.lineIndex}"]`) : null;
+        const targetSection = Array.from(viewport.querySelectorAll(".reader-scroll-episode")).find((element) => element.dataset.storyId === saved.storyId && element.dataset.episodeId === saved.episodeId);
+        if (!targetSection) return;
+        const viewportRect = viewport.getBoundingClientRect();
+        const sectionRect = targetSection.getBoundingClientRect();
+        const sectionStart = viewport.scrollTop + sectionRect.top - viewportRect.top;
+        const sectionHeight = Math.max(1, targetSection.offsetHeight);
+        const sectionMaxScroll = Math.max(0, sectionHeight - viewport.clientHeight);
+        const anchor = Number.isInteger(saved.lineIndex) ? targetSection.querySelector(`.reader-dialogue-line[data-line-index="${saved.lineIndex}"]`) : null;
         if (anchor) {
-          const viewportRect = viewport.getBoundingClientRect();
           const anchorRect = anchor.getBoundingClientRect();
           const anchorDocumentTop = viewport.scrollTop + anchorRect.top - viewportRect.top;
-          viewport.scrollTop = Math.max(0, Math.min(maxScroll, anchorDocumentTop - saved.lineOffset));
-        } else {
-          const sameViewport = saved.clientHeight > 0 && saved.clientHeight === viewport.clientHeight && saved.scrollHeight === viewport.scrollHeight;
-          const requestedTop = sameViewport ? saved.scrollTop : saved.scrollRatio * maxScroll;
-          viewport.scrollTop = Math.max(0, Math.min(maxScroll, requestedTop));
-        }
-        setReaderProgress(maxScroll > 0 ? viewport.scrollTop / maxScroll * 100 : 0);
+          viewport.scrollTop = Math.max(0, sectionStart + Math.min(sectionMaxScroll, anchorDocumentTop - sectionStart - saved.lineOffset));
+        } else viewport.scrollTop = Math.max(0, sectionStart + Math.min(sectionMaxScroll, saved.scrollRatio * sectionMaxScroll));
+        scrollPositionRef.current = { key: selectedContentKey, top: viewport.scrollTop };
+        setReaderProgress(sectionMaxScroll > 0 ? Math.min(100, Math.max(0, (viewport.scrollTop - sectionStart) / sectionMaxScroll * 100)) : 0);
       }
       pendingRestoreRef.current = null;
     });
     return () => cancelAnimationFrame(frame);
-  }, [pendingRestoreRef, catalogReadyRef, selectedStoryId, selectedEpisodeId, contentLoading, contentReadyKey, selectedContentKey, readingMode, pageLayouts, pageLayoutsEpisodeKey, currentPageLayoutKey, lines.length]);
+  }, [pendingRestoreRef, catalogReadyRef, selectedStoryId, selectedEpisodeId, contentLoading, contentReadyKey, selectedContentKey, readingMode, pageLayouts, pageLayoutsEpisodeKey, currentPageLayoutKey, lines.length, scrollFeed, scrollFeedLoading]);
+
+  const persistScrollFeedProgress = useCallback(() => {
+    const viewport = readerContentRef.current;
+    if (!viewport || !scrollFeedRef.current.length) return;
+    const viewportRect = viewport.getBoundingClientRect();
+    const viewportTop = viewport.scrollTop;
+    const viewportBottom = viewportTop + viewport.clientHeight;
+    const sections = Array.from(viewport.querySelectorAll(".reader-scroll-episode[data-story-id][data-episode-id]"));
+    if (!sections.length) return;
+    let activeSaved = null;
+    for (const section of sections) {
+      const rect = section.getBoundingClientRect();
+      const sectionTop = viewport.scrollTop + rect.top - viewportRect.top;
+      const sectionHeight = Math.max(1, section.offsetHeight);
+      const sectionBottom = sectionTop + sectionHeight;
+      const clientHeight = Math.max(1, viewport.clientHeight);
+      const visibleTop = Math.max(sectionTop, viewportTop);
+      const visibleBottom = Math.min(sectionBottom, viewportBottom);
+      const exposed = Math.max(0, visibleBottom - visibleTop);
+      const historyKey = makeReaderEpisodeProgressKey(section.dataset.storyId, section.dataset.episodeId);
+      const previousRecord = readerHistoryRef.current[historyKey];
+      if (exposed > 0) scrollFeedSeenEpisodesRef.current.add(historyKey);
+      const wasSeenInSession = scrollFeedSeenEpisodesRef.current.has(historyKey);
+      const isPast = sectionBottom <= viewportTop + 2;
+      const completedByScroll = wasSeenInSession && isPast;
+      if (exposed <= 0 && !completedByScroll) continue;
+      const maxSectionScroll = Math.max(0, sectionHeight - clientHeight);
+      const localScrollTop = Math.max(0, Math.min(maxSectionScroll, viewportTop - sectionTop));
+      const totalPages = Math.max(1, Math.ceil(sectionHeight / clientHeight));
+      const isCompleted = previousRecord?.isCompleted === true || completedByScroll;
+      const currentPageIndex = isCompleted ? totalPages - 1 : Math.max(0, Math.floor(localScrollTop / clientHeight));
+      const pageIndex = previousRecord?.isCompleted ? totalPages - 1 : currentPageIndex;
+      const reachedPages = Math.min(totalPages, pageIndex + 1);
+      const readPages = isCompleted ? totalPages : Math.min(totalPages, Math.max(previousRecord?.readPages || 0, reachedPages));
+      const lineElements = Array.from(section.querySelectorAll(".reader-dialogue-line[data-line-index]"));
+      const anchor = lineElements.find((element) => { const lineRect = element.getBoundingClientRect(); return lineRect.bottom > viewportRect.top + 1 && lineRect.top < viewportRect.bottom - 1; });
+      const anchorRect = anchor?.getBoundingClientRect();
+      const saved = writeReaderProgress({
+        storyId: section.dataset.storyId, episodeId: section.dataset.episodeId, readingMode: "scroll", pageIndex, totalPages, readPages, isCompleted,
+        lineIndex: anchor ? Number(anchor.dataset.lineIndex) : null,
+        lineOffset: anchor && anchorRect ? anchorRect.top - viewportRect.top : 0,
+        scrollTop: localScrollTop, scrollRatio: maxSectionScroll > 0 ? localScrollTop / maxSectionScroll : 0,
+        clientHeight, scrollHeight: sectionHeight,
+      });
+      if (saved) {
+        const key = makeReaderEpisodeProgressKey(saved.storyId, saved.episodeId);
+        const current = readerHistoryRef.current[key];
+        if (!current || current.readPages !== saved.readPages || current.totalPages !== saved.totalPages || current.isCompleted !== saved.isCompleted || current.pageIndex !== saved.pageIndex) {
+          readerHistoryRef.current = { ...readerHistoryRef.current, [key]: saved };
+          setReaderHistory((previous) => ({ ...previous, [key]: saved }));
+        }
+        if (saved.storyId === selectedStoryId && saved.episodeId === selectedEpisodeId) activeSaved = saved;
+      }
+    }
+    if (activeSaved) {
+      const key = makeReaderEpisodeProgressKey(activeSaved.storyId, activeSaved.episodeId);
+      try { localStorage.setItem("ba-story-reader-progress", JSON.stringify(activeSaved)); } catch {}
+    }
+  }, [selectedStoryId, selectedEpisodeId]);
+  const scrollFeedProgressSaverRef = useRef(persistScrollFeedProgress);
+  scrollFeedProgressSaverRef.current = persistScrollFeedProgress;
 
   const persistCurrentProgress = useCallback((overrides = {}) => {
-    if (!selectedStoryId || !selectedEpisodeId || contentLoading || contentReadyKey !== selectedContentKey) return;
+    if (readingMode === "scroll") {
+      if (scrollFeedRef.current.length) { persistScrollFeedProgress(); return; }
+      if (scrollFeedLoading) return;
+    }
+    if (!selectedStoryId || !selectedEpisodeId || contentLoading || contentError || contentReadyKey !== selectedContentKey || !lines.length) return;
     const pending = pendingRestoreRef.current;
     if (pending && pending.storyId === selectedStoryId && pending.episodeId === selectedEpisodeId) return;
     const viewport = readerContentRef.current;
-    const maxScroll = Math.max(0, (viewport?.scrollHeight || 0) - (viewport?.clientHeight || 0));
+    if (!viewport) return;
+    if (readingMode === "page" && (!pageLayouts.length || pageLayoutsEpisodeKey !== currentPageLayoutKey)) return;
+    const clientHeight = viewport.clientHeight || 0;
+    const scrollHeight = viewport?.scrollHeight || 0;
+    const scrollTop = viewport?.scrollTop || 0;
+    const maxScroll = Math.max(0, scrollHeight - clientHeight);
     const viewportRect = viewport?.getBoundingClientRect();
     const visibleLines = viewport ? Array.from(viewport.querySelectorAll(".reader-dialogue-line[data-line-index]")) : [];
     const anchor = visibleLines.find((element) => { const rect = element.getBoundingClientRect(); return rect.bottom > (viewportRect?.top || 0) + 1 && rect.top < (viewportRect?.bottom || 0) - 1; });
     const anchorRect = anchor?.getBoundingClientRect();
-    writeReaderProgress({
-      storyId: selectedStoryId, episodeId: selectedEpisodeId, readingMode,
-      pageIndex: Number.isInteger(overrides.pageIndex) ? overrides.pageIndex : currentPage,
+    const pageIndex = readingMode === "page" ? Math.max(0, Number.isInteger(overrides.pageIndex) ? overrides.pageIndex : currentPage) : Math.max(0, Math.floor(scrollTop / Math.max(1, clientHeight)));
+    const totalPages = readingMode === "page" ? Math.max(1, pageLayouts.length) : Math.max(1, Math.ceil(scrollHeight / Math.max(1, clientHeight)));
+    const reachedEnd = readingMode === "page"
+      ? pageLayouts.length > 0 && pageLayoutsEpisodeKey === currentPageLayoutKey && pageIndex >= pageLayouts.length - 1
+      : clientHeight > 0 && scrollHeight > 0 && (maxScroll <= 1 || maxScroll - scrollTop <= Math.max(24, clientHeight * .025));
+    const historyKey = makeReaderEpisodeProgressKey(selectedStoryId, selectedEpisodeId);
+    const isCompleted = reachedEnd || readerHistoryRef.current[historyKey]?.isCompleted === true;
+    const readPages = isCompleted ? totalPages : Math.min(totalPages, pageIndex + 1);
+    const saved = writeReaderProgress({
+      storyId: selectedStoryId, episodeId: selectedEpisodeId, readingMode, pageIndex, totalPages, readPages, isCompleted,
       lineIndex: anchor ? Number(anchor.dataset.lineIndex) : null,
       lineOffset: anchor && viewportRect && anchorRect ? anchorRect.top - viewportRect.top : 0,
-      scrollTop: viewport?.scrollTop || 0,
-      scrollRatio: maxScroll > 0 ? Math.max(0, Math.min(1, (viewport?.scrollTop || 0) / maxScroll)) : readerProgress / 100,
-      clientHeight: viewport?.clientHeight || 0, scrollHeight: viewport?.scrollHeight || 0,
+      scrollTop, scrollRatio: maxScroll > 0 ? Math.max(0, Math.min(1, scrollTop / maxScroll)) : readerProgress / 100,
+      clientHeight, scrollHeight,
     });
-  }, [selectedStoryId, selectedEpisodeId, readingMode, currentPage, readerProgress, contentLoading, contentReadyKey, selectedContentKey, pendingRestoreRef]);
+    if (saved && !overrides.silent) {
+      readerHistoryRef.current = { ...readerHistoryRef.current, [historyKey]: saved };
+      setReaderHistory((previous) => previous[historyKey]?.readPages === saved.readPages && previous[historyKey]?.totalPages === saved.totalPages && previous[historyKey]?.isCompleted === saved.isCompleted ? previous : { ...previous, [historyKey]: saved });
+    }
+  }, [selectedStoryId, selectedEpisodeId, readingMode, scrollFeedLoading, currentPage, pageLayouts.length, pageLayoutsEpisodeKey, currentPageLayoutKey, readerProgress, contentLoading, contentError, contentReadyKey, selectedContentKey, lines.length, pendingRestoreRef, persistScrollFeedProgress]);
   const progressSaverRef = useRef(persistCurrentProgress);
   progressSaverRef.current = persistCurrentProgress;
-  useEffect(() => () => progressSaverRef.current?.(), []);
+  useEffect(() => () => progressSaverRef.current?.({ silent: true }), []);
 
   useEffect(() => {
     if (!catalogReadyRef.current || !selectedStoryId || !selectedEpisodeId || contentLoading) return undefined;
@@ -505,9 +748,10 @@ export function PortableReader({ language = "cn", onLanguageChange, userName = "
     if (pending && pending.storyId === selectedStoryId && pending.episodeId === selectedEpisodeId) return undefined;
     if (pending) pendingRestoreRef.current = null;
     const save = () => persistCurrentProgress();
+    const saveOnPageHide = () => persistCurrentProgress({ silent: true });
     const timer = window.setTimeout(save, 180);
-    window.addEventListener("pagehide", save);
-    return () => { window.clearTimeout(timer); window.removeEventListener("pagehide", save); };
+    window.addEventListener("pagehide", saveOnPageHide);
+    return () => { window.clearTimeout(timer); window.removeEventListener("pagehide", saveOnPageHide); };
   }, [catalogReadyRef, pendingRestoreRef, persistCurrentProgress, lines.length, contentLoading]);
 
   const updateFontSize = useCallback((next) => {
@@ -538,7 +782,8 @@ export function PortableReader({ language = "cn", onLanguageChange, userName = "
       if (targetPage >= 0) goToPage(targetPage);
     } else {
       const container = readerContentRef.current;
-      const lineElement = lineElementRefs.current.get(lineIndex);
+      const lineRefKey = readingMode === "scroll" ? `${selectedStoryId}::${selectedEpisodeId}::${lineIndex}` : lineIndex;
+      const lineElement = lineElementRefs.current.get(lineRefKey);
       if (container && lineElement) {
         const lineRect = lineElement.getBoundingClientRect();
         const containerRect = container.getBoundingClientRect();
@@ -547,18 +792,34 @@ export function PortableReader({ language = "cn", onLanguageChange, userName = "
       }
     }
     requestAnimationFrame(() => requestAnimationFrame(() => {
-      const currentElement = lineElementRefs.current.get(lineIndex);
+      const currentElement = lineElementRefs.current.get(readingMode === "scroll" ? `${selectedStoryId}::${selectedEpisodeId}::${lineIndex}` : lineIndex);
       if (!currentElement) return;
       currentElement.classList.remove("is-voice-jump");
       void currentElement.offsetWidth;
       currentElement.classList.add("is-voice-jump");
       window.setTimeout(() => currentElement.classList.remove("is-voice-jump"), 1150);
     }));
-  }, [playingVoiceKey, lines, readingMode, pageContentItems, pageLayouts, goToPage]);
+  }, [playingVoiceKey, lines, readingMode, selectedStoryId, selectedEpisodeId, pageContentItems, pageLayouts, goToPage]);
 
   const turnPage = useCallback((direction) => {
     if (readingMode !== "page" || pageTurnLockRef.current) return;
     const lastPage = Math.max(0, pageLayouts.length - 1);
+    const atEpisodeEdge = direction < 0 ? currentPage <= 0 : currentPage >= lastPage;
+    if (atEpisodeEdge) {
+      if (pageLayoutsEpisodeKey !== currentPageLayoutKey || contentLoading) return;
+      const canMove = direction < 0 ? canPreviousEpisode : canNextEpisode;
+      if (!canMove) return;
+      if (pageEffect === "none") { changeEpisodeRef.current?.(direction, { fromPageEdge: true }); return; }
+      if (pageTurnTimerRef.current) window.clearTimeout(pageTurnTimerRef.current);
+      if (pageTurnAnimationRef.current) { pageTurnAnimationRef.current.cancel(); pageTurnAnimationRef.current = null; }
+      pageTurnLockRef.current = true;
+      setPageTurnDirection(direction < 0 ? "previous-exit" : "next-exit");
+      pageTurnTimerRef.current = window.setTimeout(() => {
+        changeEpisodeRef.current?.(direction, { fromPageEdge: true });
+        pageTurnTimerRef.current = null;
+      }, 180);
+      return;
+    }
     const target = Math.max(0, Math.min(lastPage, currentPage + (direction < 0 ? -1 : 1)));
     if (target === currentPage) return;
     const turn = direction < 0 ? "previous" : "next";
@@ -580,7 +841,7 @@ export function PortableReader({ language = "cn", onLanguageChange, userName = "
       setPageTurnDirection(`${turn}-enter`);
       pageTurnTimerRef.current = null;
     }, 180);
-  }, [currentPage, readingMode, pageLayouts.length, pageEffect, persistCurrentProgress]);
+  }, [currentPage, readingMode, pageLayouts.length, pageEffect, persistCurrentProgress, pageLayoutsEpisodeKey, currentPageLayoutKey, contentLoading, canPreviousEpisode, canNextEpisode]);
 
   useEffect(() => {
     if (!pageTurnDirection.endsWith("-enter")) return undefined;
@@ -662,8 +923,15 @@ export function PortableReader({ language = "cn", onLanguageChange, userName = "
     if (!container) return 0;
     const bounds = container.getBoundingClientRect();
     const visible = [];
-    lineElementRefs.current.forEach((element, index) => {
+    const activePrefix = `${selectedStoryId}::${selectedEpisodeId}::`;
+    lineElementRefs.current.forEach((element, key) => {
       if (!element?.isConnected) return;
+      let index = key;
+      if (readingMode === "scroll") {
+        if (typeof key !== "string" || !key.startsWith(activePrefix)) return;
+        index = Number(key.slice(activePrefix.length));
+        if (!Number.isFinite(index)) return;
+      }
       const rect = element.getBoundingClientRect();
       if (rect.bottom > bounds.top + 2 && rect.top < bounds.bottom - 2 && rect.right > bounds.left + 2 && rect.left < bounds.right - 2) visible.push({ index, top: rect.top, left: rect.left });
     });
@@ -672,7 +940,7 @@ export function PortableReader({ language = "cn", onLanguageChange, userName = "
     const currentItems = pageLayouts[currentPage] || [];
     const firstLine = currentItems.map((itemIndex) => pageContentItems[itemIndex]).find((item) => item?.kind === "line" && item.line?.type === "line");
     return firstLine?.lineIndex ?? lines.findIndex((line) => line.type === "line");
-  }, [lines, pageLayouts, currentPage, pageContentItems]);
+  }, [lines, pageLayouts, currentPage, pageContentItems, readingMode, selectedStoryId, selectedEpisodeId]);
 
     const handlePageTouchStart = useCallback((event) => {
     if (readingMode !== "page" || !event.touches?.length) return;
@@ -690,12 +958,12 @@ export function PortableReader({ language = "cn", onLanguageChange, userName = "
   }, [readingMode, turnPage]);
 
   useEffect(() => {
-    if (!pendingSearchJump || contentLoading || selectedStoryId !== pendingSearchJump.storyId || selectedEpisodeId !== pendingSearchJump.episodeId || !lines.length) return undefined;
+    if (!pendingSearchJump || contentLoading || selectedStoryId !== pendingSearchJump.storyId || selectedEpisodeId !== pendingSearchJump.episodeId || !lines.length || (readingMode === "scroll" && scrollFeedLoading)) return undefined;
     let frame = 0;
     frame = requestAnimationFrame(() => {
       const matchingLineIndexes = lines.map((line, index) => ({ line, index })).filter(({ line }) => (line.type === "line" && String(line.groupId) === String(pendingSearchJump.groupId) && line.speaker === pendingSearchJump.speaker && line.text === pendingSearchJump.text) || (line.type === "branchStart" && String(line.optionGroupId) === String(pendingSearchJump.groupId) && line.optionSpeaker === pendingSearchJump.speaker && line.optionText === pendingSearchJump.text)).map(({ index }) => index);
       const lineIndex = matchingLineIndexes[pendingSearchJump.matchOccurrence || 0] ?? matchingLineIndexes[0] ?? -1;
-      const lineElement = lineElementRefs.current.get(lineIndex);
+      const lineElement = lineElementRefs.current.get(readingMode === "scroll" ? `${pendingSearchJump.storyId}::${pendingSearchJump.episodeId}::${lineIndex}` : lineIndex);
       const container = readerContentRef.current;
       if (container) {
         if (readingMode === "page") {
@@ -707,7 +975,7 @@ export function PortableReader({ language = "cn", onLanguageChange, userName = "
       setPendingSearchJump(null);
     });
     return () => cancelAnimationFrame(frame);
-  }, [pendingSearchJump, contentLoading, selectedStoryId, selectedEpisodeId, lines, readingMode, pageContentItems, pageLayouts, goToPage]);
+  }, [pendingSearchJump, contentLoading, selectedStoryId, selectedEpisodeId, lines, readingMode, scrollFeedLoading, pageContentItems, pageLayouts, goToPage]);
 
   const playVoice = useCallback((line, key, fromAutoPlay = false) => {
     const audio = voiceAudioRef.current;
@@ -752,7 +1020,8 @@ export function PortableReader({ language = "cn", onLanguageChange, userName = "
   const startAutoPlayFromIndex = useCallback((startIndex) => {
     const audio = voiceAudioRef.current;
     const start = Math.max(0, Number(startIndex) || 0);
-    const queue = lines.map((line, index) => ({ line, index, key: `${line.groupId || "story"}-${index}`, url: getLineVoiceUrl(line) }))
+    const contextPrefix = readingMode === "scroll" ? `${selectedStoryId}::${selectedEpisodeId}::` : "";
+    const queue = lines.map((line, index) => ({ line, index, key: `${contextPrefix}${line.groupId || "story"}-${index}`, url: getLineVoiceUrl(line) }))
       .filter((item) => item.index >= start && item.line.type === "line" && item.line.autoPlayEligible !== false && item.url)
       .map((item) => ({ ...item, url: new URL(item.url, window.location.href).href }));
     if (!queue.length || !audio) { return false; }
@@ -766,7 +1035,7 @@ export function PortableReader({ language = "cn", onLanguageChange, userName = "
     setAudioDuration(0);
     playVoice(queue[0].line, queue[0].key, true);
     return true;
-  }, [lines, getLineVoiceUrl, playVoice]);
+  }, [lines, getLineVoiceUrl, playVoice, readingMode, selectedStoryId, selectedEpisodeId]);
   const startAutoPlayFromCurrentPage = useCallback(() => {
     const startIndex = getCurrentVisibleLineIndex();
     startAutoPlayFromIndex(startIndex < 0 ? 0 : startIndex);
@@ -809,6 +1078,8 @@ export function PortableReader({ language = "cn", onLanguageChange, userName = "
 
   const chooseCategory = (next) => {
     persistCurrentProgress();
+    pendingEpisodePositionRef.current = null;
+    pendingEpisodeTransitionRef.current = null;
     setCategory(next);
     setSelectedStoryId("");
     setSelectedEpisodeId("");
@@ -817,17 +1088,88 @@ export function PortableReader({ language = "cn", onLanguageChange, userName = "
     setActivePanel("catalog");
     setSearch("");
   };
-  const changeEpisode = (delta) => {
-    if (!selectedStory || !selectedEpisode) return;
-    const index = selectedStory.episodes.findIndex((episode) => episode.id === selectedEpisode.id);
-    const next = Math.max(0, Math.min(selectedStory.episodes.length - 1, index + delta));
-    if (next !== index) { persistCurrentProgress(); setSelectedEpisodeId(selectedStory.episodes[next].id); }
-  };
+  const expandScrollFeed = useCallback(async (direction) => {
+    if (readingMode !== "scroll") return;
+    const side = direction < 0 ? "before" : "after";
+    if (scrollFeedExpansionLockRef.current[side]) return;
+    const bounds = scrollFeedBoundsRef.current;
+    const nextIndex = direction < 0 ? bounds.start - 1 : bounds.end + 1;
+    if (nextIndex < 0 || nextIndex >= episodeSequence.length) return;
+    scrollFeedExpansionLockRef.current[side] = true;
+    const viewport = readerContentRef.current;
+    const oldAnchor = direction < 0 ? viewport?.querySelector(`.reader-scroll-episode[data-sequence-index="${bounds.start}"]`) : null;
+    const oldAnchorTop = oldAnchor?.getBoundingClientRect().top;
+    const oldScrollTop = viewport?.scrollTop || 0;
+    try {
+      const item = episodeSequence[nextIndex];
+      const entry = await loadEpisodeLines(item.storyId, item.episodeId);
+      if (!entry || readingMode !== "scroll") return;
+      if (direction < 0) {
+        scrollFeedBoundsRef.current = { ...scrollFeedBoundsRef.current, start: nextIndex };
+        setScrollFeed((current) => current.some((value) => value.key === entry.key) ? current : [entry, ...current]);
+        requestAnimationFrame(() => {
+          const currentViewport = readerContentRef.current;
+          const anchor = currentViewport?.querySelector(`.reader-scroll-episode[data-sequence-index="${bounds.start}"]`);
+          if (currentViewport && anchor && Number.isFinite(oldAnchorTop)) currentViewport.scrollTop = oldScrollTop + anchor.getBoundingClientRect().top - oldAnchorTop;
+        });
+      } else {
+        scrollFeedBoundsRef.current = { ...scrollFeedBoundsRef.current, end: nextIndex };
+        setScrollFeed((current) => current.some((value) => value.key === entry.key) ? current : [...current, entry]);
+      }
+    } catch (error) {
+      console.warn("[便携式阅读器] 相邻话目加载失败：", error);
+    } finally {
+      scrollFeedExpansionLockRef.current[side] = false;
+    }
+  }, [readingMode, episodeSequence, loadEpisodeLines]);
+
+  const changeEpisode = useCallback((delta, options = {}) => {
+    const target = episodeSequence[selectedSequenceIndex + (delta < 0 ? -1 : 1)];
+    if (!target) return false;
+    if (readingMode === "scroll") {
+      const viewport = readerContentRef.current;
+      const targetSection = Array.from(viewport?.querySelectorAll(".reader-scroll-episode") || []).find((element) => element.dataset.storyId === target.storyId && element.dataset.episodeId === target.episodeId);
+      if (viewport && targetSection) {
+        const rect = targetSection.getBoundingClientRect();
+        const viewportRect = viewport.getBoundingClientRect();
+        let targetTop = viewport.scrollTop + rect.top - viewportRect.top;
+        const saved = readReaderEpisodeProgress(target.storyId, target.episodeId);
+        if (saved) {
+          const sectionHeight = targetSection.offsetHeight;
+          const maxLocal = Math.max(0, sectionHeight - viewport.clientHeight);
+          const anchor = Number.isInteger(saved.lineIndex) ? targetSection.querySelector(`.reader-dialogue-line[data-line-index="${saved.lineIndex}"]`) : null;
+          if (anchor) {
+            const anchorRect = anchor.getBoundingClientRect();
+            targetTop += Math.max(0, Math.min(maxLocal, anchorRect.top - rect.top - saved.lineOffset));
+          } else targetTop += Math.max(0, Math.min(maxLocal, saved.scrollRatio * maxLocal));
+        }
+        viewport.scrollTo({ top: targetTop, behavior: "smooth" });
+        setActivePanel("");
+        return true;
+      }
+    }
+    persistCurrentProgress();
+    const targetKey = `${target.storyId}::${target.episodeId}::${language}`;
+    const savedTarget = readReaderEpisodeProgress(target.storyId, target.episodeId);
+    pendingRestoreRef.current = savedTarget;
+    pendingEpisodePositionRef.current = readingMode === "page" && !savedTarget ? { key: targetKey, position: options.fromPageEdge && delta < 0 ? "end" : "start" } : null;
+    pendingEpisodeTransitionRef.current = options.fromPageEdge && readingMode === "page" && pageEffect !== "none"
+      ? { key: targetKey, direction: delta < 0 ? "previous-enter" : "next-enter" }
+      : null;
+    setSelectedStoryId(target.storyId);
+    setSelectedEpisodeId(target.episodeId);
+    setSearch("");
+    setActivePanel("");
+    return true;
+  }, [episodeSequence, selectedSequenceIndex, persistCurrentProgress, language, readingMode, pageEffect, pendingRestoreRef]);
+  changeEpisodeRef.current = changeEpisode;
   const searchUi = SEARCH_LABELS[language] || SEARCH_LABELS.cn;
   const { textQuery, textSearchResults, textSearchLoading, textSearchError, searchSort, setSearchSort, searchTab, runTextSearch, changeSearchScope, handleTextQueryChange, clearTextQuery, groupedTextSearchResults } = useStorySearch({ catalog, selectedStory, selectedEpisode, language, characterNames, labels, userName, searchUi });
   const openTextSearch = () => { setActivePanel("search"); changeSearchScope("full"); window.setTimeout(() => document.getElementById("reader-full-search")?.focus(), 90); };
   const jumpToSearchResult = (result) => {
     persistCurrentProgress();
+    pendingEpisodePositionRef.current = null;
+    pendingEpisodeTransitionRef.current = null;
     setPendingSearchJump({ storyId: result.storyId, episodeId: result.episodeId, groupId: result.groupId, speaker: result.speaker, text: result.text, matchOccurrence: result.matchOccurrence });
     setSelectedStoryId(result.storyId);
     setSelectedEpisodeId(result.episodeId);
@@ -838,15 +1180,10 @@ export function PortableReader({ language = "cn", onLanguageChange, userName = "
     const target = event.target instanceof Element ? event.target : null;
     if (!target || target.closest('button, input, select, textarea, a, [role="button"], .reader-bottom-sheet')) return;
     if (Date.now() < suppressTapUntilRef.current) return;
-    const textBlock = target.closest('.reader-chapter-heading, .reader-dialogue-line, .reader-branch-heading, .reader-group-divider');
-    if (textBlock && isPointOverRenderedText(textBlock, event.clientX, event.clientY)) return;
-    if (readingMode === "page" && pageLayouts.length > 1) {
-      const bounds = event.currentTarget.getBoundingClientRect();
-      const sideWidth = Math.min(112, Math.max(56, bounds.width * .18));
-      const inMiddleBand = event.clientY >= bounds.top + bounds.height * .2 && event.clientY <= bounds.bottom - bounds.height * .2;
-      if (inMiddleBand && event.clientX <= bounds.left + sideWidth) { setControlsVisible(false); turnPage(-1); return; }
-      if (inMiddleBand && event.clientX >= bounds.right - sideWidth) { setControlsVisible(false); turnPage(1); return; }
-    }
+    const bounds = event.currentTarget.getBoundingClientRect();
+    const horizontalRatio = bounds.width > 0 ? (event.clientX - bounds.left) / bounds.width : 0.5;
+    if (readingMode === "page" && horizontalRatio < 0.30) { setControlsVisible(false); turnPage(-1); return; }
+    if (readingMode === "page" && horizontalRatio >= 0.70) { setControlsVisible(false); turnPage(1); return; }
     setControlsVisible((visible) => !visible);
   };
 
@@ -855,18 +1192,22 @@ export function PortableReader({ language = "cn", onLanguageChange, userName = "
     pageTurnLockRef.current = false;
     if (noticeTimerRef.current) window.clearTimeout(noticeTimerRef.current);
   }, []);
-  const choosePageEffect = (effect) => { setPageEffect(effect); setReadingMode(effect === "vertical" ? "scroll" : "page"); };
-  const renderStoryLine = (line, index, measure = false) => {
-    if (line.type === "divider") return <div className="reader-group-divider" key={`divider-${line.groupId}-${index}`}><span>{line.label}</span></div>;
-    if (line.type === "branchStart") return <div ref={measure ? undefined : (element) => { if (element) lineElementRefs.current.set(index, element); else lineElementRefs.current.delete(index); }} className="reader-branch-heading" data-line-index={index} key={`branch-start-${line.branchCluster}-${line.selectionGroup}`}><span>{line.label}</span></div>;
-    if (line.type === "branchEnd") return <div className="reader-branch-end" key={`branch-end-${line.branchCluster}-${line.selectionGroup}`} />;
-    const voiceKey = `${line.groupId || "story"}-${index}`;
+  const choosePageEffect = (effect) => { persistCurrentProgress(); pendingRestoreRef.current = readReaderEpisodeProgress(selectedStoryId, selectedEpisodeId); setPageEffect(effect); setReadingMode(effect === "vertical" ? "scroll" : "page"); };
+  const renderStoryLine = (line, index, measure = false, contextKey = "") => {
+    const lineRefKey = contextKey ? `${contextKey}::${index}` : index;
+    const lineKeyPrefix = contextKey ? `${contextKey}::` : "";
+    if (line.type === "divider") return <div className="reader-group-divider" key={`${lineKeyPrefix}divider-${line.groupId}-${index}`}><span>{line.label}</span></div>;
+    if (line.type === "nextEpisode") return <section className="reader-next-episode" key={`${lineKeyPrefix}next-episode-${line.groupId || "story"}-${index}`} aria-label={line.title}><span>{line.subtitle}</span><h2>{line.title}</h2></section>;
+    if (line.type === "branchStart") return <div ref={measure ? undefined : (element) => { if (element) lineElementRefs.current.set(lineRefKey, element); else lineElementRefs.current.delete(lineRefKey); }} className="reader-branch-heading" data-line-index={index} key={`${lineKeyPrefix}branch-start-${line.branchCluster}-${line.selectionGroup}`}><span>{line.label}</span></div>;
+    if (line.type === "branchEnd") return <div className="reader-branch-end" key={`${lineKeyPrefix}branch-end-${line.branchCluster}-${line.selectionGroup}`} />;
+    const voiceKey = `${lineKeyPrefix}${line.groupId || "story"}-${index}`;
     const voiceUrl = getLineVoiceUrl(line);
-    const hasVoice = Boolean(line.voiceUrls && Object.values(line.voiceUrls).some(Boolean));
-    const actualVoiceLanguage = line.voiceUrls?.[voiceLanguage] ? voiceLanguage : line.voiceUrls?.jp ? "jp" : voiceLanguage;
+    const availableVoiceLanguages = Object.entries(line?.voiceUrls || {}).filter(([, url]) => typeof url === "string" && url.trim()).map(([lang]) => lang);
+    const hasVoice = Boolean(voiceUrl);
+    const actualVoiceLanguage = [voiceLanguage, "jp", "cn", "kr"].find((lang) => availableVoiceLanguages.includes(lang)) || availableVoiceLanguages[0] || voiceLanguage;
     const isCurrentVoice = !measure && playingVoiceKey === voiceKey;
     const isPlaying = isCurrentVoice && !audioPaused;
-    return <p ref={measure ? undefined : (element) => { if (element) lineElementRefs.current.set(index, element); else lineElementRefs.current.delete(index); }} className={`reader-dialogue-line ${isCurrentVoice ? "is-voice-current" : ""}`} key={`line-${index}`} data-line-index={index} style={{ fontSize: `${fontSize * uiScale}px`, lineHeight: lineSpacing }}><strong>{line.speaker}:</strong><span className="reader-dialogue-text">{line.text}</span>{hasVoice && <button type="button" className={`reader-voice-button ${isPlaying ? "is-playing" : ""} ${isCurrentVoice ? "is-current" : ""}`} onClick={measure ? undefined : () => playVoice(line, voiceKey)} disabled={measure || !voiceUrl} tabIndex={measure ? -1 : undefined} title={voiceUrl ? `${t.voice} · ${t[`voice${actualVoiceLanguage[0].toUpperCase()}${actualVoiceLanguage.slice(1)}`] || actualVoiceLanguage.toUpperCase()}` : t.voiceUnavailable} aria-label={isPlaying ? t.pauseVoice : t.playVoice}>{isPlaying ? <Pause size={14} /> : <PlayCircle size={15} />}</button>}</p>;
+    return <p ref={measure ? undefined : (element) => { if (element) lineElementRefs.current.set(lineRefKey, element); else lineElementRefs.current.delete(lineRefKey); }} className={`reader-dialogue-line ${hasVoice ? "has-voice" : ""} ${isCurrentVoice ? "is-voice-current" : ""}`} key={`${lineKeyPrefix}line-${index}`} data-line-index={index} style={{ fontSize: `${fontSize * uiScale}px`, lineHeight: lineSpacing }}><strong>{line.speaker}:</strong><span className="reader-dialogue-text">{line.text}</span>{hasVoice && <button type="button" className={`reader-voice-button ${isPlaying ? "is-playing" : ""} ${isCurrentVoice ? "is-current" : ""}`} onClick={measure ? undefined : () => playVoice(line, voiceKey)} disabled={measure || !voiceUrl} tabIndex={measure ? -1 : undefined} title={voiceUrl ? `${t.voice} · ${t[`voice${actualVoiceLanguage[0].toUpperCase()}${actualVoiceLanguage.slice(1)}`] || actualVoiceLanguage.toUpperCase()}` : t.voiceUnavailable} aria-label={isPlaying ? t.pauseVoice : t.playVoice}>{isPlaying ? <Pause size={14} /> : <PlayCircle size={15} />}</button>}</p>;
   };
   const renderPageItem = (item, measure = false) => {
     if (!item) return null;
@@ -876,7 +1217,6 @@ export function PortableReader({ language = "cn", onLanguageChange, userName = "
     else if (item.kind === "line") content = renderStoryLine(item.line, item.lineIndex, measure);
     return <div className="reader-page-item" data-page-item-index={item.key} key={item.key}>{content}</div>;
   };
-  const selectedIndex = selectedStory?.episodes.findIndex((episode) => episode.id === selectedEpisode?.id) ?? -1;
   const canAutoPlay = lines.some((line) => line.type === "line" && line.autoPlayEligible !== false && getLineVoiceUrl(line));
   const currentAutoPlayItem = autoPlayQueueRef.current[autoPlayIndexRef.current] || null;
   const progressPercent = audioDuration > 0 ? Math.min(100, Math.max(0, audioProgress / audioDuration * 100)) : 0;
@@ -888,19 +1228,65 @@ export function PortableReader({ language = "cn", onLanguageChange, userName = "
       setReaderProgress(pageLayouts.length > 1 ? currentPage / (pageLayouts.length - 1) * 100 : 0);
       return;
     }
+    const sections = Array.from(element.querySelectorAll(".reader-scroll-episode[data-story-id][data-episode-id]"));
+    if (sections.length) {
+      const bounds = element.getBoundingClientRect();
+      const pivot = bounds.top + Math.min(element.clientHeight * .36, 190);
+      let active = sections[0];
+      for (const section of sections) {
+        if (section.getBoundingClientRect().top <= pivot) active = section;
+        else break;
+      }
+      const activeStoryId = active.dataset.storyId;
+      const activeEpisodeId = active.dataset.episodeId;
+      if (activeStoryId && activeEpisodeId && (activeStoryId !== selectedStoryId || activeEpisodeId !== selectedEpisodeId)) {
+        scrollFeedActiveSelectionRef.current = true;
+        setSelectedStoryId(activeStoryId);
+        setSelectedEpisodeId(activeEpisodeId);
+        scrollPositionRef.current = { key: `${activeStoryId}::${activeEpisodeId}::${language}`, top: element.scrollTop };
+      }
+      const sectionRect = active.getBoundingClientRect();
+      const sectionStart = element.scrollTop + sectionRect.top - bounds.top;
+      const sectionHeight = Math.max(1, active.offsetHeight);
+      const sectionMax = Math.max(0, sectionHeight - element.clientHeight);
+      const sectionTotalPages = Math.max(1, Math.ceil(sectionHeight / Math.max(1, element.clientHeight)));
+      const sectionLocalTop = Math.max(0, Math.min(sectionMax, element.scrollTop - sectionStart));
+      const sectionCurrentPage = Math.min(sectionTotalPages, Math.max(1, Math.floor(sectionLocalTop / Math.max(1, element.clientHeight)) + 1));
+      setScrollPageLabel(`${sectionCurrentPage}/${sectionTotalPages}`);
+      setReaderProgress(sectionMax > 0 ? Math.max(0, Math.min(100, sectionLocalTop / sectionMax * 100)) : 0);
+      if (!scrollFeedSaveTimerRef.current) scrollFeedSaveTimerRef.current = window.setTimeout(() => { scrollFeedSaveTimerRef.current = null; scrollFeedProgressSaverRef.current?.(); }, 260);
+      const startIndex = Number(sections[0]?.dataset.sequenceIndex);
+      const endIndex = Number(sections[sections.length - 1]?.dataset.sequenceIndex);
+      if (element.scrollTop < element.clientHeight * 1.35 && Number.isFinite(startIndex) && startIndex > 0) expandScrollFeed(-1);
+      if (element.scrollHeight - (element.scrollTop + element.clientHeight) < element.clientHeight * 1.45 && Number.isFinite(endIndex) && endIndex < episodeSequence.length - 1) expandScrollFeed(1);
+      scrollPositionRef.current = { key: `${activeStoryId}::${activeEpisodeId}::${language}`, top: element.scrollTop };
+      return;
+    }
     const max = element.scrollHeight - element.clientHeight;
-    setReaderProgress(max > 0 ? Math.max(0, Math.min(100, element.scrollTop / max * 100)) : 0);
-  }, [readingMode, pageLayouts.length, currentPage]);
+    const top = element.scrollTop;
+    setReaderProgress(max > 0 ? Math.max(0, Math.min(100, top / max * 100)) : 0);
+  }, [readingMode, pageLayouts.length, currentPage, selectedStoryId, selectedEpisodeId, language, episodeSequence.length, expandScrollFeed, persistScrollFeedProgress]);
+
+  useEffect(() => { if (readingMode === "scroll") setScrollPageLabel("1/1"); }, [readingMode, selectedStoryId, selectedEpisodeId]);
+  useEffect(() => { if (readingMode !== "scroll" || scrollFeedLoading) return undefined; const frame = requestAnimationFrame(() => updateReaderProgress()); return () => cancelAnimationFrame(frame); }, [readingMode, selectedStoryId, selectedEpisodeId, scrollFeed.length, scrollFeedLoading, updateReaderProgress]);
+
   const seekReaderProgress = useCallback((value) => {
     const element = readerContentRef.current;
     if (!element) return;
     const ratio = Math.max(0, Math.min(100, Number(value) || 0)) / 100;
     if (readingMode === "page") goToPage(Math.round(ratio * Math.max(0, pageLayouts.length - 1)));
     else {
-      element.scrollTo({ top: ratio * Math.max(0, element.scrollHeight - element.clientHeight), behavior: "auto" });
+      const active = Array.from(element.querySelectorAll(".reader-scroll-episode")).find((section) => section.dataset.storyId === selectedStoryId && section.dataset.episodeId === selectedEpisodeId);
+      if (active) {
+        const viewportRect = element.getBoundingClientRect();
+        const activeRect = active.getBoundingClientRect();
+        const activeStart = element.scrollTop + activeRect.top - viewportRect.top;
+        const activeMax = Math.max(0, active.offsetHeight - element.clientHeight);
+        element.scrollTo({ top: activeStart + ratio * activeMax, behavior: "auto" });
+      } else element.scrollTo({ top: ratio * Math.max(0, element.scrollHeight - element.clientHeight), behavior: "auto" });
       setReaderProgress(ratio * 100);
     }
-  }, [readingMode, pageLayouts.length, goToPage]);
+  }, [readingMode, pageLayouts.length, goToPage, selectedStoryId, selectedEpisodeId]);
 
   const openExportSelection = () => {
     const groupIds = new Set();
@@ -915,6 +1301,7 @@ export function PortableReader({ language = "cn", onLanguageChange, userName = "
     setSearch("");
     setExpandedCatalogGroups(groupIds);
     setExpandedCatalogChapters(chapterIds);
+    setControlsVisible(false);
     setActivePanel("exportSelection");
   };
   const toggleExportEpisode = (storyId, episodeId) => {
@@ -956,22 +1343,43 @@ export function PortableReader({ language = "cn", onLanguageChange, userName = "
       else setExportError(String(saveError?.message || saveError || ui.exportFailed));
     } finally { setExportBusy(false); }
   };
-  const openCatalog = () => setActivePanel("catalog");
+  const openCatalog = () => {
+    if (activePanel === "catalog") { setActivePanel(""); return; }
+    setControlsVisible(false);
+    persistCurrentProgress();
+    if (search) setSearch("");
+    if (selectedStory) {
+      if (selectedStory.mainVolumeId) {
+        const volumeId = `main-volume-${selectedStory.mainPart}:${selectedStory.mainVolumeId}`;
+        setExpandedCatalogGroups((current) => new Set([...current, volumeId]));
+        setExpandedCatalogChapters((current) => new Set([...current, selectedStory.id]));
+      } else {
+        const groupId = selectedStory.volume ? `${selectedStory.category}:volume:${selectedStory.volume}` : `${selectedStory.category}:story:${selectedStory.id}`;
+        setExpandedCatalogGroups((current) => new Set([...current, groupId]));
+      }
+    }
+    setActivePanel("catalog");
+  };
   const toggleDayTheme = () => setTheme((current) => current === "dark" || current === "midnight" || current === "charcoal" ? "paper" : "dark");
 
-  const floatingControlsVisible = controlsVisible || Boolean(activePanel);
+  const overlayPanelOpen = activePanel === "catalog" || activePanel === "settings" || activePanel === "exportSelection";
+  const floatingControlsVisible = !overlayPanelOpen && (controlsVisible || Boolean(activePanel));
+  const collapsedHudVisible = !overlayPanelOpen && !floatingControlsVisible;
+  const pageLabel = readingMode === "page" ? `${Math.min(Math.max(1, currentPage + 1), Math.max(1, pageLayouts.length))}/${Math.max(1, pageLayouts.length)}` : scrollPageLabel;
   return <div className={`portable-reader theme-${theme}`} data-wallpaper={backgroundStyle} style={{ "--reader-brightness": brightness / 100, "--reader-ui-scale": uiScale }}>
-    <header className="reader-topbar">
-      <div className="reader-top-title">
-        <strong><MarqueeText>{selectedEpisode?.title || selectedStory?.title || t.title}</MarqueeText></strong>
-      </div>
+    <div className={`reader-collapsed-hud ${collapsedHudVisible ? "" : "is-hidden"}`} aria-hidden={!collapsedHudVisible}>
+      <div className="reader-collapsed-title"><MarqueeText>{selectedEpisode?.title || selectedStory?.title || t.title}</MarqueeText></div>
+      <div className="reader-collapsed-status"><span>{pageLabel}</span><span>{clockLabel}</span></div>
+    </div>
+    <header className={`reader-topbar ${floatingControlsVisible ? "is-visible" : ""}`} aria-hidden={!floatingControlsVisible} inert={!floatingControlsVisible ? "" : undefined}>
+      <div className="reader-top-spacer" aria-hidden="true" />
       <div className="reader-top-actions">
         <button type="button" onClick={openExportSelection} aria-label={ui.exportTitle} title={ui.exportTitle}><Download size={22} /></button>
         <button type="button" onClick={() => showNotice(ui.commentsPending)} aria-label={ui.comments} title={ui.commentsPending}><MessageCircle size={22} /></button>
         <button type="button" onClick={openTextSearch} aria-label={ui.search} title={ui.search}><Search size={23} /></button>
       </div>
     </header>
-    {noticeMessage && <div className="reader-toast" role="status">{noticeMessage}</div>}
+    {noticeMessage && <div className={`reader-toast ${noticeLeaving ? "is-leaving" : ""}`} role="status">{noticeMessage}</div>}
 
     <main className="reader-main" onClick={handleReaderBackgroundClick}>
       <section className="reader-reading-area">
@@ -982,13 +1390,15 @@ export function PortableReader({ language = "cn", onLanguageChange, userName = "
           <article className={`reader-book-page ${readingMode === "page" ? "is-page-mode" : "is-scroll-mode"} effect-${pageEffect} font-${fontFamily}`} ref={readerContentRef} data-reading-mode={readingMode} tabIndex={0} onScroll={updateReaderProgress} onTouchStart={handlePageTouchStart} onTouchEnd={handlePageTouchEnd} onWheel={(event) => { if (readingMode !== "page") return; const delta = Math.abs(event.deltaY) > Math.abs(event.deltaX) ? event.deltaY : event.deltaX; if (Math.abs(delta) < 8) return; event.preventDefault(); const now = Date.now(); if (now - pageWheelLockRef.current < 900 || pageTurnLockRef.current) return; pageWheelLockRef.current = now; turnPage(delta > 0 ? 1 : -1); }} onKeyDown={(event) => { if (readingMode === "page" && ["ArrowLeft", "ArrowRight", "PageUp", "PageDown", " "].includes(event.key)) { event.preventDefault(); turnPage(["ArrowLeft", "PageUp"].includes(event.key) ? -1 : 1); } }}>
             {readingMode === "page" ? <div ref={pageSheetRef} key={`reader-page-${currentPage}`} data-active-page={currentPage + 1} className={`reader-page-sheet effect-${pageEffect} ${pageTurnDirection ? `page-turn-${pageTurnDirection}` : ""}`}>
               <div className="reader-page-items">{(pageLayouts[currentPage] || []).map((itemIndex) => renderPageItem(pageContentItems[itemIndex], false))}</div>
-            </div> : <>
-              {selectedEpisode && <div className="reader-chapter-heading"><span>{selectedStory.title}</span><h2>{selectedEpisode.title}</h2>{selectedEpisode.description && <p>{selectedEpisode.description}</p>}</div>}
-              {contentLoading && <div className="reader-state-message">{t.loadingText}</div>}
-              {contentError && <div className="reader-state-message is-error">{contentError}</div>}
-              {!contentLoading && !contentError && lines.length === 0 && <div className="reader-state-message">{t.noText}</div>}
-              {!contentLoading && !contentError && lines.map((line, index) => renderStoryLine(line, index, false))}
-            </>}
+            </div> : <div className="reader-scroll-feed">
+              {scrollFeedLoading && !scrollFeed.length && <div className="reader-state-message">{t.loadingText}</div>}
+              {scrollFeed.map((entry) => <section className="reader-scroll-episode" key={entry.key} data-scroll-key={entry.key} data-sequence-index={entry.sequenceIndex} data-story-id={entry.storyId} data-episode-id={entry.episodeId}>
+                <div className="reader-chapter-heading"><span>{entry.story.title}</span><h2>{entry.episode.title}</h2>{entry.episode.description && <p>{entry.episode.description}</p>}</div>
+                {entry.lines.map((line, index) => renderStoryLine(line, index, false, entry.key))}
+              </section>)}
+              {scrollFeedLoading && scrollFeed.length > 0 && <div className="reader-feed-preload-indicator">{t.loadingText}</div>}
+              {!scrollFeedLoading && !scrollFeed.length && <section className="reader-scroll-episode"><div className="reader-chapter-heading"><span>{selectedStory.title}</span><h2>{selectedEpisode?.title}</h2>{selectedEpisode?.description && <p>{selectedEpisode.description}</p>}</div>{contentLoading && <div className="reader-state-message">{t.loadingText}</div>}{contentError && <div className="reader-state-message is-error">{contentError}</div>}{!contentLoading && !contentError && lines.map((line, index) => renderStoryLine(line, index, false))}</section>}
+            </div>}
           </article>
           <button type="button" className={`reader-listen-fab ${autoPlay ? "is-active" : ""}`} onClick={toggleAutoPlay} disabled={!canAutoPlay && !autoPlay} aria-label={autoPlay ? t.stopAutoPlay : ui.listen} title={autoPlay ? t.stopAutoPlay : ui.listen}>{autoPlay ? <Pause size={22} /> : <Headphones size={25} />}<span>{ui.listen}</span></button>
         </>}
@@ -1014,15 +1424,15 @@ export function PortableReader({ language = "cn", onLanguageChange, userName = "
       </section>}
       <footer className="reader-bottom-area">
         <div className="reader-chapter-progress-row">
-          <button type="button" onClick={() => changeEpisode(-1)} disabled={!selectedStory || selectedIndex <= 0}>{t.previous}</button>
+          <button type="button" onClick={() => changeEpisode(-1)} disabled={!selectedStory || !canPreviousEpisode}>{t.previous}</button>
           <input type="range" min="0" max="100" step="0.1" value={readerProgress} onChange={(event) => seekReaderProgress(event.target.value)} aria-label={ui.readProgress} style={{ "--reader-progress": `${readerProgress}%` }} />
-          <button type="button" onClick={() => changeEpisode(1)} disabled={!selectedStory || selectedIndex >= (selectedStory?.episodes.length || 0) - 1}>{t.next}</button>
+          <button type="button" onClick={() => changeEpisode(1)} disabled={!selectedStory || !canNextEpisode}>{t.next}</button>
         </div>
       </footer>
       <nav className="reader-bottom-nav" aria-label={ui.navigation}>
-        <button type="button" className={activePanel === "catalog" ? "is-active" : ""} onClick={() => setActivePanel((current) => current === "catalog" ? "" : "catalog")} aria-pressed={activePanel === "catalog"}><List size={23} /><span>{ui.directory}</span></button>
+        <button type="button" className={activePanel === "catalog" ? "is-active" : ""} onClick={openCatalog} aria-pressed={activePanel === "catalog"}><List size={23} /><span>{ui.directory}</span></button>
         <button type="button" onClick={toggleDayTheme}><Sun size={25} /><span>{ui.day}</span></button>
-        <button type="button" className={activePanel === "settings" ? "is-active" : ""} onClick={() => setActivePanel((current) => current === "settings" ? "" : "settings")} aria-pressed={activePanel === "settings"}><Settings2 size={23} /><span>{ui.settings}</span></button>
+        <button type="button" className={activePanel === "settings" ? "is-active" : ""} onClick={() => { if (activePanel === "settings") { setActivePanel(""); return; } setControlsVisible(false); setActivePanel("settings"); }} aria-pressed={activePanel === "settings"}><Settings2 size={23} /><span>{ui.settings}</span></button>
       </nav>
     </div>
 
@@ -1030,7 +1440,16 @@ export function PortableReader({ language = "cn", onLanguageChange, userName = "
 
     {activePanel === "search" && <ReaderSearchPanel t={t} ui={ui} language={language} searchUi={searchUi} textQuery={textQuery} onQueryChange={handleTextQueryChange} onClearQuery={clearTextQuery} onSearch={runTextSearch} searchTab={searchTab} onScopeChange={changeSearchScope} searchSort={searchSort} onSortChange={setSearchSort} loading={textSearchLoading} error={textSearchError} results={textSearchResults} groupedResults={groupedTextSearchResults} selectedStory={selectedStory} selectedEpisode={selectedEpisode} onResultSelect={jumpToSearchResult} onClose={() => setActivePanel("")} />}
 
-    {(activePanel === "catalog" || activePanel === "exportSelection") && <ReaderCatalogPanel t={t} ui={ui} language={language} category={category} onCategoryChange={chooseCategory} search={search} onSearchChange={setSearch} catalogLoading={catalogLoading} catalogError={catalogError} catalogGroups={catalogGroups} expandedCatalogGroups={expandedCatalogGroups} setExpandedCatalogGroups={setExpandedCatalogGroups} expandedCatalogChapters={expandedCatalogChapters} setExpandedCatalogChapters={setExpandedCatalogChapters} selectedStoryId={selectedStoryId} selectedEpisodeId={selectedEpisodeId} onSelectEpisode={(storyId, episodeId) => { persistCurrentProgress(); setSelectedStoryId(storyId); setSelectedEpisodeId(episodeId); setActivePanel(""); }} selectionMode={activePanel === "exportSelection"} selectedEpisodeKeys={selectedExportEpisodeKeys} onToggleEpisode={toggleExportEpisode} onSelectVisible={selectVisibleExportEpisodes} onClearSelection={() => setSelectedExportEpisodeKeys(new Set())} onExportSelected={openExportDialog} onClose={() => setActivePanel("")} />}
+    {(activePanel === "catalog" || activePanel === "exportSelection") && <ReaderCatalogPanel t={t} ui={ui} language={language} category={category} onCategoryChange={chooseCategory} search={search} onSearchChange={setSearch} catalogLoading={catalogLoading} catalogError={catalogError} catalogGroups={catalogGroups} expandedCatalogGroups={expandedCatalogGroups} setExpandedCatalogGroups={setExpandedCatalogGroups} expandedCatalogChapters={expandedCatalogChapters} setExpandedCatalogChapters={setExpandedCatalogChapters} selectedStoryId={selectedStoryId} selectedEpisodeId={selectedEpisodeId} readerHistory={readerHistory} onSelectEpisode={(storyId, episodeId) => {
+      if (storyId === selectedStoryId && episodeId === selectedEpisodeId) { setActivePanel(""); return; }
+      persistCurrentProgress();
+      pendingEpisodePositionRef.current = null;
+      pendingEpisodeTransitionRef.current = null;
+      pendingRestoreRef.current = readReaderEpisodeProgress(storyId, episodeId);
+      setSelectedStoryId(storyId);
+      setSelectedEpisodeId(episodeId);
+      setActivePanel("");
+    }} selectionMode={activePanel === "exportSelection"} selectedEpisodeKeys={selectedExportEpisodeKeys} onToggleEpisode={toggleExportEpisode} onSelectVisible={selectVisibleExportEpisodes} onClearSelection={() => setSelectedExportEpisodeKeys(new Set())} onExportSelected={openExportDialog} onClose={() => setActivePanel("")} />}
 
     {activePanel === "settings" && <ReaderSettingsPanel t={t} ui={ui} language={language} onLanguageChange={onLanguageChange} voiceLanguage={voiceLanguage} setVoiceLanguage={setVoiceLanguage} brightness={brightness} setBrightness={setBrightness} setTheme={setTheme} fontSize={fontSize} updateFontSize={updateFontSize} fontFamily={fontFamily} setFontFamily={setFontFamily} theme={theme} backgroundStyle={backgroundStyle} setBackgroundStyle={setBackgroundStyle} pageEffect={pageEffect} choosePageEffect={choosePageEffect} lineSpacing={lineSpacing} setLineSpacing={setLineSpacing} autoPlay={autoPlay} toggleAutoPlay={toggleAutoPlay} onClose={() => setActivePanel("")} />}
 

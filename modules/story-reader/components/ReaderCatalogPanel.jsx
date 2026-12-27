@@ -1,25 +1,58 @@
-import React from "react";
+import React, { useLayoutEffect, useRef } from "react";
 import { Check, ChevronRight, Download, Search } from "lucide-react";
 import { CATEGORIES } from "../config/readerConfig.js";
 import { formatEpisodeNumber } from "../utils/readerHelpers.jsx";
 import { makeEpisodeSelectionKey } from "../data/storyTextExport.js";
+import { makeReaderEpisodeProgressKey } from "../utils/readerProgress.js";
 import { MarqueeText } from "./MarqueeText.jsx";
 
 function toggleSetItem(setter, id) {
   setter((current) => { const next = new Set(current); if (next.has(id)) next.delete(id); else next.add(id); return next; });
 }
 
-export function ReaderCatalogPanel({ t, ui, language, category, onCategoryChange, search, onSearchChange, catalogLoading, catalogError, catalogGroups, expandedCatalogGroups, setExpandedCatalogGroups, expandedCatalogChapters, setExpandedCatalogChapters, selectedStoryId, selectedEpisodeId, onSelectEpisode, selectionMode = false, selectedEpisodeKeys = new Set(), onToggleEpisode, onSelectVisible, onClearSelection, onExportSelected, onClose }) {
+export function ReaderCatalogPanel({ t, ui, language, category, onCategoryChange, search, onSearchChange, catalogLoading, catalogError, catalogGroups, expandedCatalogGroups, setExpandedCatalogGroups, expandedCatalogChapters, setExpandedCatalogChapters, selectedStoryId, selectedEpisodeId, readerHistory = {}, onSelectEpisode, selectionMode = false, selectedEpisodeKeys = new Set(), onToggleEpisode, onSelectVisible, onClearSelection, onExportSelected, onClose }) {
   const categoryLabel = (value) => t[value] || value;
+  const selectedEpisodeRef = useRef(null);
+  const didAutoScrollRef = useRef(false);
+  useLayoutEffect(() => {
+    if (selectionMode || didAutoScrollRef.current || !selectedStoryId || !selectedEpisodeId) return undefined;
+    let frame = 0;
+    frame = requestAnimationFrame(() => {
+      const item = selectedEpisodeRef.current;
+      const container = item?.closest(".reader-catalog-body");
+      if (!item || !container) return;
+      const itemRect = item.getBoundingClientRect();
+      const containerRect = container.getBoundingClientRect();
+      const target = container.scrollTop + itemRect.top - containerRect.top - Math.max(24, container.clientHeight * .34) + itemRect.height / 2;
+      container.scrollTo({ top: Math.max(0, target), behavior: "auto" });
+      didAutoScrollRef.current = true;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [selectionMode, selectedStoryId, selectedEpisodeId, expandedCatalogGroups, expandedCatalogChapters, catalogGroups]);
+  const formatReadPages = (readPages, totalPages) => {
+    const count = totalPages > 0 ? `${Math.max(1, readPages || 1)}/${totalPages}` : `${Math.max(1, readPages || 1)}`;
+    if (language === "en") return `Read ${count} pages`;
+    if (language === "jp") return `既読 ${count} ページ`;
+    if (language === "kr") return `${count} 페이지 읽음`;
+    if (language === "tw") return `已讀 ${count} 頁`;
+    if (language === "th") return `อ่านแล้ว ${count} หน้า`;
+    return `已读 ${count} 页`;
+  };
   const renderEpisode = (storyId, episode, extraClass = "") => {
     const selectionKey = makeEpisodeSelectionKey(storyId, episode.id);
     const selected = selectedEpisodeKeys.has(selectionKey);
+    const historyKey = makeReaderEpisodeProgressKey(storyId, episode.id);
+    const readingRecord = readerHistory?.[historyKey];
+    const isCompleted = readingRecord?.isCompleted === true;
+    const hasProgress = Boolean(readingRecord && !isCompleted);
     if (selectionMode) return <label key={episode.id} className={`reader-catalog-episode-large reader-export-episode ${extraClass} ${selected ? "is-selected" : ""}`}>
       <input type="checkbox" checked={selected} onChange={() => onToggleEpisode(storyId, episode.id)} aria-label={`${ui.chooseEpisode}：${episode.title}`} />
       <span className="reader-catalog-episode-number">{formatEpisodeNumber(episode.number, language)}</span><strong>{episode.title}</strong>
     </label>;
-    return <button key={episode.id} type="button" className={`reader-catalog-episode-large ${extraClass} ${selectedStoryId === storyId && selectedEpisodeId === episode.id ? "is-active" : ""}`} onClick={() => onSelectEpisode(storyId, episode.id)}>
-      <span className="reader-catalog-episode-number">{formatEpisodeNumber(episode.number, language)}</span><strong>{episode.title}</strong>{selectedStoryId === storyId && selectedEpisodeId === episode.id && <Check size={17} />}
+    return <button ref={selectedStoryId === storyId && selectedEpisodeId === episode.id ? selectedEpisodeRef : undefined} key={episode.id} type="button" className={`reader-catalog-episode-large ${extraClass} ${selectedStoryId === storyId && selectedEpisodeId === episode.id ? "is-active" : ""} ${isCompleted ? "is-completed" : ""} ${hasProgress ? "has-reading-progress" : ""}`} onClick={() => onSelectEpisode(storyId, episode.id)}>
+      <span className="reader-catalog-episode-number">{formatEpisodeNumber(episode.number, language)}</span>
+      <span className="reader-catalog-episode-content"><strong>{episode.title}</strong>{hasProgress && <small className="reader-catalog-episode-progress">{formatReadPages(readingRecord.readPages, readingRecord.totalPages)}</small>}</span>
+      {selectedStoryId === storyId && selectedEpisodeId === episode.id && <Check size={17} />}
     </button>;
   };
   return <section className={`reader-bottom-sheet reader-catalog-sheet ${selectionMode ? "is-export-selection" : ""}`} role="dialog" aria-modal="true" aria-label={selectionMode ? ui.exportTitle : t.catalog}>
@@ -34,6 +67,7 @@ export function ReaderCatalogPanel({ t, ui, language, category, onCategoryChange
       {!catalogLoading && catalogError && <div className="reader-state-message is-error">{catalogError}</div>}
       {!catalogLoading && !catalogError && catalogGroups.length === 0 && <div className="reader-state-message">{t.noStories}</div>}
       {!catalogLoading && catalogGroups.map((group) => {
+        if (group.kind === "categoryHeader") return <div className="reader-catalog-part-divider reader-catalog-category-divider" key={group.id} role="heading" aria-level={2}><span>{categoryLabel(group.category)}</span></div>;
         if (group.kind === "mainPart") return <section className="reader-catalog-part" key={group.id}>
           <div className="reader-catalog-part-divider"><span>{group.title}</span></div>
           {group.volumes.map((volume) => {

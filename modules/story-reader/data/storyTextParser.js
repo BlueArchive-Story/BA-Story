@@ -80,6 +80,17 @@ function createLine(speaker, text) {
   return value ? { type: "line", speaker, text: value } : null;
 }
 
+function splitNextEpisodeTitle(value) {
+  const parts = String(value || "").split(/[;；]/).map((part) => part.trim());
+  if (parts.length < 2) return { subtitle: "", title: parts[0] || "" };
+  return { subtitle: parts.shift() || "", title: parts.join("; ").trim() };
+}
+
+function isEpisodeHeaderMetadata(value) {
+  const firstPart = String(value || "").split(/[;；]/, 1)[0].trim();
+  return /^(?:下一话|下一話|下话|下話|下一集|下集|next\s*episode|第\s*\d+\s*(?:话|話|集|章)|episode\s*\d+)$/i.test(firstPart);
+}
+
 function getVoiceUrls(unit) {
   const voices = {};
   if (unit?.VoiceCn) voices.cn = getResourcesUrl("voiceCn", String(unit.VoiceCn));
@@ -107,7 +118,7 @@ export function parseStoryUnit(unit, { language = "cn", characterNames, labels, 
     let match;
     if ((match = /^#title;([\s\S]*)$/i.exec(line))) { textKind = "title"; koreanBody = match[1]; break; }
     if ((match = /^#place;([\s\S]*)$/i.exec(line))) { textKind = "place"; koreanBody = match[1]; break; }
-    if ((match = /^#nextepisode;([\s\S]*)$/i.exec(line))) { textKind = "narration"; koreanBody = match[1]; break; }
+    if ((match = /^#nextepisode;([\s\S]*)$/i.exec(line))) { textKind = "nextEpisode"; koreanBody = match[1]; break; }
     if ((match = /^#ending;([\s\S]*)$/i.exec(line))) { textKind = "narration"; koreanBody = match[1]; break; }
     if ((match = /^#na;([^;\n]+)(?:;([\s\S]*))?$/i.exec(line))) {
       textKind = "dialogue";
@@ -131,6 +142,16 @@ export function parseStoryUnit(unit, { language = "cn", characterNames, labels, 
   let text = getLocalizedText(unit, language, userName);
   if (language === "kr" && koreanBody) text = cleanText(koreanBody, userName);
   if (!text && koreanBody) text = cleanText(koreanBody, userName);
+  // Episode title metadata is already rendered in the reader's chapter heading.
+  if (textKind === "title") return output;
+  // #nextepisode is an end-card, not narration. Its localized text is "small;large".
+  if (textKind === "nextEpisode") {
+    const nextEpisode = splitNextEpisodeTitle(text || koreanBody);
+    if (nextEpisode.title) output.push({ type: "nextEpisode", ...nextEpisode, groupId: unit?.GroupId, selectionGroup: Number(unit?.SelectionGroup) || 0, voiceUrls: null, autoPlayEligible: false });
+    return output;
+  }
+  // Some exports encode the current episode title or "Next episode;..." as ordinary text.
+  if (isEpisodeHeaderMetadata(text)) return output;
   if (textKind === "option") {
     const optionLines = String(text).split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
     for (const line of optionLines) {
