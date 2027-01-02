@@ -68,7 +68,7 @@ export function checkloadAssetAlias(alias: string, url: string, trackInStoryLoad
   const cooldownUntil = assetFailureCooldown.get(alias) || 0;
   if (cooldownUntil > Date.now()) {
     const error = new Error(`资源处于 30 秒失败冷却期，已停止重复请求。资源 URL: ${url}；资源别名: ${alias}`);
-    reportResourceLoadState({ key: url || alias, name: getAssetName(url || alias), url: url || alias, status: "error", attempt: 4, maxAttempts: 4, error: error.message });
+    if (!utils.isOptionalL2dVoiceUrl(url)) reportResourceLoadState({ key: url || alias, name: getAssetName(url || alias), url: url || alias, status: "error", attempt: 4, maxAttempts: 4, error: error.message });
     const rejected = Promise.reject(error);
     if (trackInStoryLoad) {
       resourcesLoader.loadTaskList.push(rejected);
@@ -984,8 +984,16 @@ export const resourcesLoader = {
   async loadCharacterVoice(audioEvents: EventData[]): Promise<void> {
     const audios = audioEvents
       .filter(it => it.name.includes("MemorialLobby") && !unexistL2dSoundEvent.includes(it.name))
-      .map(it => utils.getResourcesUrl("CharacterVoice", it.name, privateState.voiceLanguage));
-    await Promise.all(audios.map(audio => checkloadAssetAlias(audio, audio, false)));
+      .map(it => utils.getResourcesUrl("CharacterVoice", it.name, privateState.voiceLanguage))
+      .filter(audio => utils.isValidResourceUrl(audio));
+    await Promise.all(audios.map(async audio => {
+      try {
+        await checkloadAssetAlias(audio, audio, false);
+      } catch (error) {
+        // CN/KR 服的记忆大厅语音可能尚未上线；静默跳过该条语音，不影响 Spine 与剧情继续加载。
+        if (!utils.isOptionalL2dVoiceUrl(audio)) throw error;
+      }
+    }));
   },
 
   /**
@@ -1499,17 +1507,21 @@ async function clearFailedPixiAssetCache(alias: string, requestUrl: string): Pro
 }
 
 async function loadPixiAssetWithRetry(alias: string, source: string): Promise<unknown> {
-  const maxAttempts = 4;
+  // 缺失的 CN/KR 记忆大厅语音不是剧情必需资源：只尝试一次，且不进入资源错误面板/监视记录。
+  const optionalL2dVoice = utils.isOptionalL2dVoiceUrl(source);
+  const maxAttempts = optionalL2dVoice ? 1 : 4;
   let lastError: unknown = new Error("未知资源错误");
   const name = getAssetName(source);
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     const requestUrl = getRetryAssetUrl(source, attempt);
-    reportResourceLoadState({ key: source, name, url: source, status: "loading", attempt, maxAttempts, error: attempt > 1 ? (lastError as Error).message : undefined });
+    if (!optionalL2dVoice) reportResourceLoadState({ key: source, name, url: source, status: "loading", attempt, maxAttempts, error: attempt > 1 ? (lastError as Error).message : undefined });
     try {
       const result = await Assets.load({ src: requestUrl, alias });
       if (/\.png(?:[?#]|$)/i.test(source) && !isValidLoadedPng(result)) throw new Error("PNG 纹理无效或尺寸为 0，拒绝将空纹理标记为加载成功。");
-      reportResourceLoadState({ key: source, name, url: source, status: "success", attempt, maxAttempts, error: undefined });
-      eventBus.emit("oneResourceLoaded", { type: "success", resourceName: name });
+      if (!optionalL2dVoice) {
+        reportResourceLoadState({ key: source, name, url: source, status: "success", attempt, maxAttempts, error: undefined });
+        eventBus.emit("oneResourceLoaded", { type: "success", resourceName: name });
+      }
       return result;
     } catch (error) {
       await clearFailedPixiAssetCache(alias, requestUrl);
@@ -1517,11 +1529,13 @@ async function loadPixiAssetWithRetry(alias: string, source: string): Promise<un
       const detail = [`资源 URL: ${requestUrl}`, `错误类型: ${value?.name || "Error"}`, `错误信息: ${value?.message || String(error)}`, value?.stack || ""].filter(Boolean).join("\n");
       lastError = new Error(detail);
       if (attempt === maxAttempts) {
-        reportResourceLoadState({ key: source, name, url: source, status: "error", attempt, maxAttempts, error: detail });
-        eventBus.emit("oneResourceLoaded", { type: "fail", resourceName: name });
+        if (!optionalL2dVoice) {
+          reportResourceLoadState({ key: source, name, url: source, status: "error", attempt, maxAttempts, error: detail });
+          eventBus.emit("oneResourceLoaded", { type: "fail", resourceName: name });
+        }
         throw lastError;
       }
-      console.warn(`[资源加载重试 ${attempt}/${maxAttempts - 1}] ${source}`, error);
+      if (!optionalL2dVoice) console.warn(`[资源加载重试 ${attempt}/${maxAttempts - 1}] ${source}`, error);
       await wait(250 * attempt);
     }
   }

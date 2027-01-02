@@ -1,6 +1,6 @@
 import { Howl } from "howler";
 import { LoaderParserPriority, ExtensionType } from "pixi.js";
-import { isValidResourceUrl } from "../../../shared/utils.ts";
+import { isOptionalL2dVoiceUrl, isValidResourceUrl } from "../../../shared/utils.ts";
 
 export const HowlerLoader = {
   extension: {
@@ -20,7 +20,7 @@ export const HowlerLoader = {
         preload: true,
         onload: () => resolve(howl),
         onloaderror: (_, message) => {
-          console.error("[资源加载失败]", { url, source: "Pixi Howler loader", reason: String(message || "音频加载或解码失败") });
+          if (!isOptionalL2dVoiceUrl(url)) console.error("[资源加载失败]", { url, source: "Pixi Howler loader", reason: String(message || "音频加载或解码失败") });
           reject(message);
         },
       });

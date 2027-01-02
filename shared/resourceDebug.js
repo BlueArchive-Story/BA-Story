@@ -8,9 +8,17 @@ function absoluteUrl(value) {
 function isTrackedResource(url) {
     return TRACKED_RESOURCE_PATTERN.test(String(url || ""));
 }
+function isOptionalL2dVoiceUrl(value) {
+    try {
+        const pathname = decodeURIComponent(new URL(String(value || ""), window.location.href).pathname);
+        if (!/\/Audio\/VOC_(?:CN|KR)\//i.test(pathname)) return false;
+        const filename = pathname.split("/").pop() || "";
+        return /_MemorialLobby/i.test(filename) && /\.(?:ogg|mp3)$/i.test(filename);
+    } catch { return false; }
+}
 function logResourceFailure(url, reason, source = "browser") {
     const requestedUrl = absoluteUrl(url);
-    if (!requestedUrl) return;
+    if (!requestedUrl || isOptionalL2dVoiceUrl(requestedUrl)) return;
     console.error("[资源加载失败]", { url: requestedUrl, source, reason: reason instanceof Error ? `${reason.name}: ${reason.message}` : String(reason || "未知错误") });
 }
 function installResourceDebug() {

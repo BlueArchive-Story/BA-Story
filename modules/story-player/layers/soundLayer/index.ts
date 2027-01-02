@@ -4,7 +4,7 @@ import { Howl, Howler } from "howler";
 import { watch } from "vue";
 import { useUiState } from "@/stores/state";
 import { PlayAudio } from "@/types/events";
-import { isValidResourceUrl } from "../../../../shared/utils.ts";
+import { isOptionalL2dVoiceUrl, isValidResourceUrl } from "../../../../shared/utils.ts";
 
 const audioMap = new Map<string, Howl>();
 /**
@@ -21,7 +21,9 @@ function getAudio(url: string): Howl | undefined {
       src: url,
       autoplay: false,
       preload: true,
-      onloaderror: (_, error) => console.error("[资源加载失败]", { url, source: "Howler sound layer", reason: String(error || "音频加载或解码失败") }),
+      onloaderror: (_, error) => {
+        if (!isOptionalL2dVoiceUrl(url)) console.error("[资源加载失败]", { url, source: "Howler sound layer", reason: String(error || "音频加载或解码失败") });
+      },
     });
     audioMap.set(url, newAudio);
     return newAudio;

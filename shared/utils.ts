@@ -199,6 +199,17 @@ export function isValidResourceUrl(input: unknown): input is string {
   } catch { return false; }
 }
 
+/** CN/KR 记忆大厅语音可能尚未同步到对应服务器，属于可选资源；JP 与普通剧情语音不匹配。 */
+export function isOptionalL2dVoiceUrl(input: unknown): boolean {
+  if (typeof input !== "string" || !input.trim()) return false;
+  try {
+    const pathname = decodeURIComponent(new URL(input.trim(), typeof location !== "undefined" ? location.href : "https://localhost/").pathname);
+    if (!/\/Audio\/VOC_(?:CN|KR)\//i.test(pathname)) return false;
+    const filename = pathname.split("/").pop() || "";
+    return /_MemorialLobby/i.test(filename) && /\.(?:ogg|mp3)$/i.test(filename);
+  } catch { return false; }
+}
+
 export function getResourcesUrl(type: ResourcesTypes, arg: string, voiceLanguage: "cn" | "jp" | "kr" = "jp"): string {
   if (!hasResourceName(arg) && !(type === "loadingImage" && arg === "")) return "";
   switch (type) {
