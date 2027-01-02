@@ -150,7 +150,7 @@ export function L2DInit() {
           }
           if (sounds) {
             for (const sound of sounds) {
-              if (sound.fileName) {
+              if (String(sound.fileName ?? "").trim()) {
                 timeOutArray.push(
                   window.setTimeout(
                     () =>

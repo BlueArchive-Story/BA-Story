@@ -62,15 +62,18 @@ let autoModeStartTimer: ReturnType<typeof setTimeout> | undefined;
 let autoRetryTimer: ReturnType<typeof setTimeout> | undefined;
 let stopAutoModeWatch: (() => void) | undefined;
 
-export async function checkloadAssetAlias(alias: string, url: string, trackInStoryLoad = true) {
-  if (!url?.trim() || /\/02_Character(?:_PC)?\/_spr\/_spr\.(?:skel|atlas)(?:[?#].*)?$/i.test(url)) return Promise.resolve();
+export function checkloadAssetAlias(alias: string, url: string, trackInStoryLoad = true) {
+  if (!alias?.trim() || !utils.isValidResourceUrl(url) || /\/02_Character(?:_PC)?\/_spr\/_spr\.(?:skel|atlas)(?:[?#].*)?$/i.test(url)) return Promise.resolve();
   if (resourcesLoader.loadedList.includes(alias)) return Promise.resolve();
   const cooldownUntil = assetFailureCooldown.get(alias) || 0;
   if (cooldownUntil > Date.now()) {
     const error = new Error(`资源处于 30 秒失败冷却期，已停止重复请求。资源 URL: ${url}；资源别名: ${alias}`);
     reportResourceLoadState({ key: url || alias, name: getAssetName(url || alias), url: url || alias, status: "error", attempt: 4, maxAttempts: 4, error: error.message });
     const rejected = Promise.reject(error);
-    if (trackInStoryLoad) resourcesLoader.loadTaskList.push(rejected);
+    if (trackInStoryLoad) {
+      resourcesLoader.loadTaskList.push(rejected);
+      void rejected.catch(() => {});
+    }
     return rejected;
   }
   let task = assetLoadPromises.get(alias);
@@ -87,14 +90,18 @@ export async function checkloadAssetAlias(alias: string, url: string, trackInSto
     });
     assetLoadPromises.set(alias, task);
   }
-  if (trackInStoryLoad) resourcesLoader.loadTaskList.push(task);
+  if (trackInStoryLoad) {
+    resourcesLoader.loadTaskList.push(task);
+    // 立即挂接拒绝处理，避免等待稍后的 load()/allSettled() 时产生 unhandledrejection；原 Promise 仍保留 rejected 状态供统一错误面板读取。
+    void task.catch(() => {});
+  }
   return task;
 }
 
 /** 个人剧情页面复用播放器自身的 Spine 资源 URL 与 Assets 加载流程，但不污染之后的剧情资源任务队列。 */
 export async function loadCharacterSpineForPreview(spineResourceName: string): Promise<Spine> {
   const spineUrl = utils.getResourcesUrl("characterSpine", spineResourceName);
-  if (!spineUrl) throw new Error("INVALID_CHARACTER_SPINE_RESOURCE");
+  if (!utils.isValidResourceUrl(spineUrl)) throw new Error("INVALID_CHARACTER_SPINE_RESOURCE");
   await checkloadAssetAlias(spineUrl, spineUrl, false);
   return Spine.from({ skeleton: spineUrl, atlas: spineUrl.replace(/\.skel$/i, ".atlas") }) as unknown as Spine;
 }
@@ -851,7 +858,8 @@ export const resourcesLoader = {
     if (playerStore.curL2dConfig) {
       for (const que of playerStore.curL2dConfig.playQue) {
         for (const sound of que.sounds || []) {
-          audioUrls.push(utils.getResourcesUrl("sound", sound.fileName));
+          const soundUrl = utils.getResourcesUrl("sound", sound.fileName);
+          if (utils.isValidResourceUrl(soundUrl)) audioUrls.push(soundUrl);
         }
       }
     }

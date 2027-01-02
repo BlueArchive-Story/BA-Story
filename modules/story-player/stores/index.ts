@@ -195,10 +195,9 @@ const getterFunctions: GetterFunctions = {
    * 获取emotion的对应声音资源的url, 传入的参数是emotion的名字
    */
   emotionSoundUrl: () => emotionName => {
-    return getResourcesUrl(
-      "emotionSound",
-      `SFX_Emoticon_Motion_${emotionName}`
-    );
+    const name = String(emotionName ?? "").trim();
+    if (!name) return "";
+    return getResourcesUrl("emotionSound", `SFX_Emoticon_Motion_${name}`);
   },
 
   otherSoundUrl: () => sound => {

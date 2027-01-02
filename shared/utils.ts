@@ -159,10 +159,12 @@ let otherSoundMap: OtherSoundsUrls = {
 
 /** 根据资源类型和参数生成统一资源地址。 */
 export function getPublicAssetUrl(filename: string): string {
+  if (!hasResourceName(filename)) return "";
   return `${import.meta.env.BASE_URL}assets/${String(filename).replace(/^\/+/, "")}`;
 }
 
 export function getOtherUIResourceUrl(filename: string): string {
+  if (!hasResourceName(filename)) return "";
   return `${dataUrl}/UIs/Other/${String(filename).replace(/^\/+/, "")}`;
 }
 
@@ -180,7 +182,25 @@ export const MAIN_STORY_RESOURCES = {
   partSwitchIcon: () => getPublicAssetUrl("Common_Raid_Jump_Icon.png"),
 };
 
+/** 资源名必须包含有效文件名；仅允许 loadingImage 的空参数作为目录前缀使用。 */
+function hasResourceName(value: unknown): boolean {
+  const normalized = String(value ?? "").trim().replace(/\\/g, "/").replace(/\/+$/, "");
+  const filename = normalized.split("/").pop()?.trim() || "";
+  return Boolean(filename) && !/^\.[^/]+$/.test(filename);
+}
+
+/** URL 的最终路径段必须是有效文件名，避免空文件名或仅扩展名的资源进入加载器。 */
+export function isValidResourceUrl(input: unknown): input is string {
+  if (typeof input !== "string" || !input.trim()) return false;
+  try {
+    const url = new URL(input.trim(), typeof location !== "undefined" ? location.href : "https://localhost/");
+    const filename = decodeURIComponent(url.pathname.split("/").pop() || "").trim();
+    return hasResourceName(filename);
+  } catch { return false; }
+}
+
 export function getResourcesUrl(type: ResourcesTypes, arg: string, voiceLanguage: "cn" | "jp" | "kr" = "jp"): string {
+  if (!hasResourceName(arg) && !(type === "loadingImage" && arg === "")) return "";
   switch (type) {
     case "eventContent":
       return `${dataUrl}/UIs/01_Common/27_EventContent/${arg}`;
@@ -287,7 +307,7 @@ export function setPCMode(enabled: boolean): void {
 
 /** 获取本体资源加载所需的其他特效音地址。 */
 export function getOtherSoundUrls(): string[] {
-  return Object.entries(otherSoundMap).filter(([key]) => key !== "select").map(([, url]) => url);
+  return Object.entries(otherSoundMap).filter(([key, url]) => key !== "select" && isValidResourceUrl(url)).map(([, url]) => url);
 }
 
 // ============================================================
@@ -325,6 +345,7 @@ async function getCachedFontSource(url: string): Promise<{ source: string; objec
   }
 }
 export async function loadCachedFontFace(family: string, url: string, descriptors: FontFaceDescriptors = {}): Promise<boolean> {
+  if (!isValidResourceUrl(url)) return false;
   const cached = await getCachedFontSource(url);
   const loadFace = async (source: string) => {
     const face = new FontFace(family, `url("${source}")`, { display: "swap", ...descriptors });
@@ -355,6 +376,7 @@ export async function loadResources(onProgress?: (progress: number) => void) {
   const reportProgress = () => { completed++; onProgress?.(Math.min(99, Math.floor(completed / total * 100))); };
   const audioTasks = Object.entries(AUDIO_FILES).map(([key, config]) => new Promise((resolve) => {
     const url = getResourcesUrl(config.type as "bgm" | "sound", config.name);
+    if (!isValidResourceUrl(url)) { reportProgress(); resolve({ key, url, loaded: false, audio: undefined }); return; }
     const format = url.split(/[?#]/)[0].split(".").pop()?.toLowerCase();
     let settled = false;
     let timeout = 0;

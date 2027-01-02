@@ -293,9 +293,8 @@ export function getSpineBGSCUrlAndName(BGFileName: string) {
 }
 
 export function getSoundUrl(Sound: string) {
-  if (Sound) {
-    return getResourcesUrl("sound", Sound);
-  }
+  if (String(Sound ?? "").trim()) return getResourcesUrl("sound", Sound);
+  return "";
 }
 
 /**

@@ -4,13 +4,15 @@ import { Howl, Howler } from "howler";
 import { watch } from "vue";
 import { useUiState } from "@/stores/state";
 import { PlayAudio } from "@/types/events";
+import { isValidResourceUrl } from "../../../../shared/utils.ts";
 
 const audioMap = new Map<string, Howl>();
 /**
  * 获取url对于的Sound对象, 缓存不存在则新建
  * @param url
  */
-function getAudio(url: string): Howl {
+function getAudio(url: string): Howl | undefined {
+  if (!isValidResourceUrl(url)) return undefined;
   const audio = audioMap.get(url);
   if (audio) {
     return audio;
@@ -86,111 +88,111 @@ export function soundInit() {
   function playAudio(playAudioInfo: PlayAudio) {
     resumeAudioContext();
     if (playAudioInfo.bgm) {
-      // 如果有正在播放的BGM则停止当前播放, 替换为下一个BGM
+      // 空资源名或仅扩展名的 URL 不创建 Howl，也不会触发网络请求。
       const cfg = playAudioInfo.bgm;
       const self = getAudio(cfg.url);
-      // eslint-disable-next-line no-inner-declarations
-      function endCb() {
-        bgm?.off("end", endCb);
-        if (Reflect.get(bgm || {}, "_src") === cfg.url) {
-          self.play("loop");
-        }
-      }
-      new Promise<typeof cfg>((resovle, reject) => {
-        if (bgm) {
-          // 如果正在播放的bgm和新的是同一个，直接跳过?? 是否合理
-          if (Reflect.get(bgm, "_src") === cfg.url) {
-            reject("");
-            return;
+      if (self) {
+        // eslint-disable-next-line no-inner-declarations
+        function endCb() {
+          bgm?.off("end", endCb);
+          if (Reflect.get(bgm || {}, "_src") === cfg.url) {
+            self.play("loop");
           }
-          bgm.stop();
-          bgm.off("end", endCb);
-          bgm = undefined;
         }
-        resovle(cfg);
-      })
-        .then(cfg => {
-          // 替换BGM
-          bgm = self;
-          const state = Reflect.get(self, "_state");
-          function setLoop() {
-            const sprite = Reflect.get(self, "_sprite");
-            let loopStartTime: (number | undefined)[] = [];
-            let loopEndTime: (number | undefined)[] = [];
-
-            if (Array.isArray(cfg.bgmArgs.LoopStartTime)) {
-              loopStartTime = cfg.bgmArgs.LoopStartTime;
-            } else {
-              // 旧版bgm配置
-              loopStartTime = [cfg.bgmArgs.LoopStartTime];
+        new Promise<typeof cfg>((resovle, reject) => {
+          if (bgm) {
+            // 如果正在播放的bgm和新的是同一个，直接跳过?? 是否合理
+            if (Reflect.get(bgm, "_src") === cfg.url) {
+              reject("");
+              return;
             }
+            bgm.stop();
+            bgm.off("end", endCb);
+            bgm = undefined;
+          }
+          resovle(cfg);
+        })
+          .then(cfg => {
+            // 替换BGM
+            bgm = self;
+            const state = Reflect.get(self, "_state");
+            function setLoop() {
+              const sprite = Reflect.get(self, "_sprite");
+              let loopStartTime: (number | undefined)[] = [];
+              let loopEndTime: (number | undefined)[] = [];
 
-            if (Array.isArray(cfg.bgmArgs.LoopEndTime)) {
-              loopEndTime = cfg.bgmArgs.LoopEndTime;
-            } else {
-              // 旧版bgm配置
-              loopEndTime = [cfg.bgmArgs.LoopEndTime];
-            }
+              if (Array.isArray(cfg.bgmArgs.LoopStartTime)) {
+                loopStartTime = cfg.bgmArgs.LoopStartTime;
+              } else {
+                // 旧版bgm配置
+                loopStartTime = [cfg.bgmArgs.LoopStartTime];
+              }
 
-            if (sprite) {
-              // eslint-disable-next-line max-len
-              Reflect.set(sprite, "loop", [
-                (loopStartTime[0] ?? 0) * 1000,
-                (loopEndTime[0] || self.duration()) * 1000,
-                true,
-              ]);
-            } else {
-              // eslint-disable-next-line max-len
-              Reflect.set(sprite, "_sprite", {
-                loop: [
+              if (Array.isArray(cfg.bgmArgs.LoopEndTime)) {
+                loopEndTime = cfg.bgmArgs.LoopEndTime;
+              } else {
+                // 旧版bgm配置
+                loopEndTime = [cfg.bgmArgs.LoopEndTime];
+              }
+
+              if (sprite) {
+                // eslint-disable-next-line max-len
+                Reflect.set(sprite, "loop", [
                   (loopStartTime[0] ?? 0) * 1000,
                   (loopEndTime[0] || self.duration()) * 1000,
                   true,
-                ],
-              });
+                ]);
+              } else {
+                // eslint-disable-next-line max-len
+                Reflect.set(sprite, "_sprite", {
+                  loop: [
+                    (loopStartTime[0] ?? 0) * 1000,
+                    (loopEndTime[0] || self.duration()) * 1000,
+                    true,
+                  ],
+                });
+              }
             }
-          }
-          if (state !== "loaded") {
-            bgm.once("load", () => {
+            if (state !== "loaded") {
+              bgm.once("load", () => {
+                setLoop();
+              });
+            } else {
               setLoop();
-            });
-          } else {
-            setLoop();
-          }
-          bgm.seek(0);
-          bgm.once("end", endCb);
-          bgm.volume(channelVolume("bgmVolume"));
-          bgm.play();
-        })
-        .catch(err => {
-          if (err && typeof err !== "string") {
-            console.log(err);
-          }
-        });
+            }
+            bgm.seek(0);
+            bgm.once("end", endCb);
+            bgm.volume(channelVolume("bgmVolume"));
+            bgm.play();
+          })
+          .catch(err => {
+            if (err && typeof err !== "string") {
+              console.log(err);
+            }
+          });
+      }
     }
     if (playAudioInfo.soundUrl) {
-      if (sfx) {
-        sfx.stop();
+      const nextSfx = getAudio(playAudioInfo.soundUrl);
+      if (nextSfx) {
+        if (sfx) sfx.stop();
+        sfxSoundVolume = Math.max(0, Math.min(1, playAudioInfo.soundVolume ?? 1));
+        sfx = nextSfx;
+        sfx.volume(channelVolume("sfxVolume") * sfxSoundVolume);
+        sfx.once("end", () => eventBus.emit("playSFXDone", playAudioInfo.soundUrl || ""));
+        sfx.play();
       }
-      sfxSoundVolume = Math.max(0, Math.min(1, playAudioInfo.soundVolume ?? 1));
-      sfx = getAudio(playAudioInfo.soundUrl);
-      sfx.volume(channelVolume("sfxVolume") * sfxSoundVolume);
-      sfx.once("end", () => {
-        eventBus.emit("playSFXDone", playAudioInfo.soundUrl || "");
-      });
-      sfx.play();
     }
 
     if (playAudioInfo.voiceJPUrl) {
-      if (voice) {
-        voice.stop();
+      const nextVoice = getAudio(playAudioInfo.voiceJPUrl);
+      if (nextVoice) {
+        if (voice) voice.stop();
+        voice = nextVoice;
+        voice.volume(channelVolume("voiceVolume"));
+        voice.once("end", () => eventBus.emit("playVoiceJPDone", playAudioInfo.voiceJPUrl || ""));
+        voice.play();
       }
-      voice = getAudio(playAudioInfo.voiceJPUrl);
-      voice.volume(channelVolume("voiceVolume"));
-      voice.once("end", () => {
-        eventBus.emit("playVoiceJPDone", playAudioInfo.voiceJPUrl || "");
-      });
-      voice.play();
     }
   }
 
@@ -217,10 +219,10 @@ export function soundInit() {
   });
 
   eventBus.on("playEmotionAudio", (emotype: string) => {
-    if (emotionSound) {
-      emotionSound.stop();
-    }
-    emotionSound = getAudio(usePlayerStore().emotionSoundUrl(emotype));
+    const nextEmotionSound = getAudio(usePlayerStore().emotionSoundUrl(emotype));
+    if (!nextEmotionSound) return;
+    if (emotionSound) emotionSound.stop();
+    emotionSound = nextEmotionSound;
     emotionSound.volume(channelVolume("sfxVolume"));
     emotionSound.play();
   });
@@ -259,6 +261,7 @@ export function soundInit() {
       },
     }) => {
       const howl = getAudio(url);
+      if (!howl) return;
       howl.volume(volume > 1 ? volume / 100 : volume);
       howl.play();
     }

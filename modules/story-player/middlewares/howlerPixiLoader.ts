@@ -1,5 +1,6 @@
 import { Howl } from "howler";
 import { LoaderParserPriority, ExtensionType } from "pixi.js";
+import { isValidResourceUrl } from "../../../shared/utils.ts";
 
 export const HowlerLoader = {
   extension: {
@@ -13,6 +14,7 @@ export const HowlerLoader = {
 
   async load(url: string) {
     return new globalThis.Promise((resolve, reject) => {
+      if (!isValidResourceUrl(url)) { resolve(undefined as unknown as Howl); return; }
       const howl = new Howl({
         src: [url],
         preload: true,

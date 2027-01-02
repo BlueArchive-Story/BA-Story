@@ -7,6 +7,7 @@ import gsap from "gsap";
 import { Application, Sprite, Assets, Texture } from "pixi.js";
 import { Spine } from "@esotericsoftware/spine-pixi-v7";
 import { BgLayer } from "@/types/bgLayer";
+import { isValidResourceUrl } from "../../../../shared/utils.ts";
 
 export function bgInit() {
   return BgLayerInstance.init();
@@ -58,6 +59,7 @@ function handleClearSceneBgSpine() {
 }
 
 async function handleShowSceneBgSpine(params: SceneBgSpineParams) {
+  if (!isValidResourceUrl(params?.url)) return;
   const generation = ++backgroundLoadGeneration;
   if (
     sceneBgSpineInstance &&
@@ -133,6 +135,7 @@ const BgLayerInstance: BgLayer = {
    * 事件监听处理函数
    */
   handleShowBg({ url, overlap }) {
+    if (!isValidResourceUrl(url)) { if (overlap) eventBus.emit("bgOverLapDone"); return; }
     const generation = ++backgroundLoadGeneration;
     Assets.load(url)
       .then(() => {
